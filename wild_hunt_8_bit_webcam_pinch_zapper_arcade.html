@@ -1,0 +1,3540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WILD HUNT 8-BIT — Retro Zapper &amp; Pinch-to-Shoot Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --nes-sky: #64b0ff;
+            --nes-flyaway: #fcbcb0;
+            --bezel-dark: #18181f;
+            --bezel-trim: #d93829;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at 50% 25%, #23263a 0%, #0d0e15 75%, #07070b 100%);
+            color: #f4f4f6;
+            font-family: 'Press Start 2P', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        /* Arcade CRT Cabinet Frame */
+        .crt-shell {
+            position: relative;
+            background: linear-gradient(145deg, #2b2d3c, #171821);
+            border: 4px solid #3c3f52;
+            box-shadow:
+                0 24px 60px rgba(0, 0, 0, 0.85),
+                inset 0 2px 4px rgba(255, 255, 255, 0.12),
+                0 0 0 2px #0b0c10;
+            border-radius: 20px;
+            padding: 14px;
+            width: 100%;
+            max-width: 780px;
+        }
+
+        .crt-screen-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 256 / 240;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 4px solid #0b0b0f;
+            box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9);
+            cursor: none;
+            touch-action: none;
+        }
+
+        canvas#gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Subtle Optional CRT Scanline Overlay */
+        .scanlines {
+            pointer-events: none;
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0) 50%,
+                rgba(0, 0, 0, 0.18) 50%
+            );
+            background-size: 100% 4px;
+            box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.35);
+            opacity: 0.75;
+            transition: opacity 0.2s ease;
+        }
+
+        .scanlines.off {
+            opacity: 0;
+        }
+
+        /* Retro Arcade Tactile Buttons */
+        .arcade-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            line-height: 1.3;
+            letter-spacing: 0.04em;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 0 #0b0c12, 0 6px 12px rgba(0, 0, 0, 0.45);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .arcade-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0b0c12, 0 2px 5px rgba(0, 0, 0, 0.45);
+        }
+
+        .arcade-btn:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
+        .btn-red {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            color: #fff;
+        }
+
+        .btn-amber {
+            background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+            color: #fff;
+        }
+
+        .btn-cyan {
+            background: linear-gradient(180deg, #06b6d4 0%, #0e7490 100%);
+            color: #ffffff;
+            border-color: rgba(165, 243, 252, 0.45);
+        }
+
+        .btn-cyan.cam-live {
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            border-color: rgba(187, 247, 208, 0.65);
+            box-shadow: 0 4px 0 #0b0c12, 0 0 18px rgba(34, 197, 94, 0.45);
+        }
+
+        .btn-slate {
+            background: linear-gradient(180deg, #3f445a 0%, #252836 100%);
+            color: #e5e7eb;
+        }
+
+        .btn-slate.active-toggle {
+            background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+            color: #ffffff;
+            border-color: rgba(167, 243, 208, 0.45);
+        }
+
+        /* Webcam Zapper PiP Side Panel */
+        .cam-hud-shell {
+            background: linear-gradient(155deg, #242736, #141620);
+            border: 3px solid #3c3f52;
+            box-shadow:
+                0 18px 42px rgba(0, 0, 0, 0.75),
+                inset 0 1px 2px rgba(255, 255, 255, 0.1);
+            border-radius: 18px;
+        }
+
+        .cam-video-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: #090a0f;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #0e1017;
+        }
+
+        /* Mirrored Video so pointing left/right feels like a natural mirror */
+        #webcamVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            display: block;
+            opacity: 0.88;
+        }
+
+        #handOverlayCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* Custom Range Sliders for Zapper Calibration */
+        input[type="range"].retro-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #0f111a;
+            border-radius: 999px;
+            border: 1px solid #34384b;
+            outline: none;
+        }
+
+        input[type="range"].retro-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #38bdf8;
+            border: 2px solid #e0f2fe;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        input[type="range"].retro-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #38bdf8;
+            border: 2px solid #e0f2fe;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        @media (max-width: 640px) {
+            .crt-shell {
+                padding: 8px;
+                border-radius: 14px;
+            }
+            .arcade-btn {
+                font-size: 9px;
+                padding: 9px 10px;
+            }
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4">
+
+    <!-- Top Retro Marquee Header -->
+    <header class="w-full max-w-[1120px] flex flex-wrap items-center justify-between gap-2 mb-3 px-2">
+        <div class="flex items-center gap-3">
+            <span class="inline-block w-3 h-3 rounded-full bg-red-500 animate-pulse shadow-[0_0_10px_#ef4444]"></span>
+            <h1 class="text-xs sm:text-sm md:text-base tracking-wider text-amber-400 drop-shadow-[0_2px_0_#78350f]">
+                WILD HUNT <span class="text-sky-400">8-BIT</span>
+            </h1>
+        </div>
+        <div id="controlHintBanner" class="text-[9px] sm:text-[11px] text-slate-300 font-sans font-semibold tracking-wide">
+            MOUSE / TOUCH OR ENABLE <span class="text-cyan-400 font-bold">CAM ZAPPER</span> &amp; <span class="text-emerald-300 font-bold">PINCH THUMB + INDEX</span> TO SHOOT!
+        </div>
+    </header>
+
+    <!-- Responsive Arcade Workspace: CRT Cabinet + Dockable Webcam Pinch/Gun HUD -->
+    <div class="w-full max-w-[1160px] flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4">
+
+        <!-- Left / Center Column: Main CRT Monitor + Arcade Control Deck -->
+        <div class="w-full max-w-[780px] flex flex-col items-center">
+            <main class="crt-shell">
+                <div id="screenWrap" class="crt-screen-wrap">
+                    <!-- Native NES 256x240 Pixel Canvas -->
+                    <canvas id="gameCanvas" width="256" height="240"></canvas>
+                    <div id="scanlineOverlay" class="scanlines"></div>
+                </div>
+            </main>
+
+            <!-- External Arcade Controls Bar (Outside Canvas) -->
+            <section class="w-full mt-3 px-1 flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                <!-- Mode & State Controls -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button id="btnGameA" class="arcade-btn btn-red" title="Start Game A (1 Bird per Wave)">
+                        <span>1P</span> GAME A
+                    </button>
+                    <button id="btnGameB" class="arcade-btn btn-amber" title="Start Game B (2 Birds per Wave)">
+                        <span>2B</span> GAME B
+                    </button>
+                    <button id="btnTitle" class="arcade-btn btn-slate" title="Return to Title Screen">
+                        TITLE
+                    </button>
+                </div>
+
+                <!-- Webcam Zapper + Audio & Visual Comfort Toggles -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button id="btnCamZapper" class="arcade-btn btn-cyan" title="Enable Webcam Pinch-to-Shoot Zapper">
+                        <span id="camDot" class="inline-block w-2 h-2 rounded-full bg-cyan-200"></span>
+                        <span id="camBtnLabel">CAM ZAPPER: OFF</span>
+                    </button>
+                    <button id="btnHowToGuide" class="arcade-btn btn-slate" title="Show Interactive Visual Guide for Cam Zapper">
+                        <span>?</span> HOW TO AIM
+                    </button>
+                    <button id="btnSound" class="arcade-btn btn-slate active-toggle" title="Toggle 8-Bit 2A03 Audio">
+                        <span id="soundIcon">SFX: ON</span>
+                    </button>
+                    <button id="btnFlash" class="arcade-btn btn-slate active-toggle" title="Cycle Zapper Light-Gun Flash (NES Hitbox / Soft / Off)">
+                        <span id="flashIcon">ZAP FLASH: NES</span>
+                    </button>
+                    <button id="btnCrt" class="arcade-btn btn-slate active-toggle" title="Toggle CRT Scanlines">
+                        <span id="crtIcon">CRT: ON</span>
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Right / Bottom Docked Panel: Webcam Pinch & Finger-Gun Sensor HUD -->
+        <aside id="camHudPanel" class="hidden w-full max-w-[400px] lg:w-[340px] shrink-0 cam-hud-shell p-3 font-sans text-slate-200 transition-all">
+            <!-- Panel Header -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                    <span id="camHudLed" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                    <span class="font-['Press_Start_2P'] text-[9px] text-sky-300 tracking-wider">ZAPPER CAM HUD</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="btnToggleCoach" class="px-2 py-1 rounded bg-sky-900/70 hover:bg-sky-800 text-[10px] font-bold text-sky-200 border border-sky-500/40" title="Show/Hide Visual Coach Cards">
+                        HOW TO
+                    </button>
+                    <button id="btnCollapsePreview" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-slate-300 border border-slate-600/60" title="Minimize/Expand Video Feed">
+                        HIDE FEED
+                    </button>
+                </div>
+            </div>
+
+            <!-- Trigger Mode Segmented Switch: PINCH (Default) vs FINGER-GUN -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 mb-2 rounded-xl bg-slate-950/90 border border-slate-800">
+                <button id="btnModePinch" class="px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all bg-emerald-600 text-white shadow">
+                    &#129295; PINCH (EASY)
+                </button>
+                <button id="btnModeGun" class="px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all text-slate-400 hover:text-slate-200">
+                    &#128073; FINGER GUN
+                </button>
+            </div>
+
+            <!-- Live Pose Status Pill -->
+            <div class="mb-2 flex items-center justify-between rounded-lg bg-slate-950/90 border border-slate-700/70 px-2.5 py-1.5">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">STATUS</span>
+                <span id="poseStatusBadge" class="font-['Press_Start_2P'] text-[8px] text-amber-300">CAMERA OFF</span>
+            </div>
+
+            <!-- Mirrored Webcam Feed + Skeletal Overlay + Knuckle Anchor Ring -->
+            <div id="camStageWrap" class="cam-video-stage mb-2.5">
+                <video id="webcamVideo" autoplay playsinline muted></video>
+                <canvas id="handOverlayCanvas" width="320" height="240"></canvas>
+
+                <!-- Standby Prompt When Guide Opened Before Camera Starts -->
+                <div id="camStandbyOverlay" class="hidden absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center p-4 text-center">
+                    <p class="font-['Press_Start_2P'] text-[9px] text-cyan-300 mb-2">WEBCAM ZAPPER READY</p>
+                    <p class="text-[11px] text-slate-300 leading-snug mb-3">
+                        Steer with your open hand &amp; pinch <strong class="text-emerald-300">Thumb + Index</strong> together to shoot ducks effortlessly!
+                    </p>
+                    <button id="btnStartCamInline" class="arcade-btn btn-cyan text-[9px]">
+                        START WEBCAM NOW
+                    </button>
+                </div>
+
+                <!-- Model / Camera Loading Spinner -->
+                <div id="camLoadingOverlay" class="hidden absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center">
+                    <div class="w-8 h-8 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+                    <p id="camLoadingText" class="font-['Press_Start_2P'] text-[8px] leading-relaxed text-cyan-300">
+                        LOADING MEDIAPIPE HAND TRACKER...
+                    </p>
+                </div>
+
+                <!-- Non-Blocking Error Message Box (Replaces any alert()) -->
+                <div id="camErrorOverlay" class="hidden absolute inset-0 bg-red-950/95 flex flex-col items-center justify-center p-3 text-center">
+                    <p class="font-['Press_Start_2P'] text-[9px] text-red-300 mb-1.5">CAMERA UNAVAILABLE</p>
+                    <p id="camErrorMsg" class="text-[11px] text-red-100 leading-snug mb-2.5">
+                        Please allow webcam permissions in your browser and try again.
+                    </p>
+                    <button id="btnRetryCam" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-[11px]">
+                        RETRY CAMERA
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Pinch / Hammer Distance Meter -->
+            <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 mb-2.5">
+                <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+                    <span id="meterTitleLabel" class="text-slate-300">PINCH GAP METER</span>
+                    <span id="hammerStateLabel" class="text-emerald-400 font-['Press_Start_2P'] text-[8px]">STANDBY</span>
+                </div>
+                <!-- Meter Track with Fire & Re-Arm Threshold Markers -->
+                <div class="relative w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80">
+                    <div id="hammerFillBar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 transition-none" style="width: 0%;"></div>
+                    <!-- Fire Trigger Line -->
+                    <div id="fireThresholdLine" class="absolute top-0 bottom-0 w-0.5 bg-red-500 shadow-[0_0_4px_#ef4444]" style="left: 33%;" title="Pinch below red line to FIRE!"></div>
+                    <!-- Re-Arm Line -->
+                    <div id="cockThresholdLine" class="absolute top-0 bottom-0 w-0.5 bg-emerald-300 shadow-[0_0_4px_#6ee7b7]" style="left: 52%;" title="Open past green line to RE-ARM!"></div>
+                </div>
+                <div id="meterLegendRow" class="flex justify-between text-[9px] text-slate-400 mt-1">
+                    <span class="text-red-400 font-semibold">&#9664; PINCH = BANG!</span>
+                    <span class="text-emerald-300 font-semibold">OPEN = READY &#9654;</span>
+                </div>
+            </div>
+
+            <!-- Interactive Visual 3-Step Coach Panel ("HOW TO USE CAM ZAPPER") -->
+            <div id="visualCoachPanel" class="mb-2.5 rounded-xl bg-slate-950/90 border border-sky-500/30 p-2.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span id="coachHeaderTitle" class="font-['Press_Start_2P'] text-[8px] text-amber-300">PINCH-TO-SHOOT GUIDE</span>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">ZERO-JERK AIM</span>
+                </div>
+
+                <!-- 3 Visual SVG Step Cards (Pinch Mode) -->
+                <div id="coachCardsPinch" class="grid grid-cols-3 gap-1.5 text-center">
+                    <!-- Step 1: Steer -->
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-1.5 flex flex-col items-center">
+                        <svg viewBox="0 0 64 56" class="w-11 h-10 mb-1">
+                            <!-- Palm + Open Fingers -->
+                            <path d="M22 48 L20 30 L13 24 M25 28 L25 10 M32 27 L33 8 M39 29 L41 12 M44 33 L48 19" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                            <rect x="21" y="27" width="23" height="19" rx="5" fill="#334155"/>
+                            <!-- Glowing Cyan Knuckle Aim Anchor (Landmark 5) -->
+                            <circle cx="25" cy="28" r="5.5" fill="#22d3ee" stroke="#ffffff" stroke-width="1.5"/>
+                            <path d="M25 19 L25 37 M16 28 L34 28" stroke="#22d3ee" stroke-width="1.2"/>
+                        </svg>
+                        <div class="text-[9px] font-bold text-cyan-300">1. STEER</div>
+                        <p class="text-[8.5px] leading-tight text-slate-400 mt-0.5">Open hand; cyan knuckle steers sight</p>
+                    </div>
+
+                    <!-- Step 2: Pinch -->
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-1.5 flex flex-col items-center">
+                        <svg viewBox="0 0 64 56" class="w-11 h-10 mb-1">
+                            <!-- Thumb + Index Pinched Together -->
+                            <path d="M22 46 L18 28 L25 18 M28 29 L25 18 M35 28 L37 11 M41 30 L44 14 M45 34 L49 21" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                            <rect x="22" y="28" width="22" height="18" rx="5" fill="#334155"/>
+                            <!-- Pinch Spark Burst -->
+                            <circle cx="25" cy="18" r="6" fill="#ef4444" stroke="#fde047" stroke-width="2"/>
+                            <path d="M15 12 L19 15 M14 21 L19 20 M31 12 L28 15" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                        <div class="text-[9px] font-bold text-red-400">2. PINCH!</div>
+                        <p class="text-[8.5px] leading-tight text-slate-400 mt-0.5">Touch thumb + index tips to fire!</p>
+                    </div>
+
+                    <!-- Step 3: Release -->
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-1.5 flex flex-col items-center">
+                        <svg viewBox="0 0 64 56" class="w-11 h-10 mb-1">
+                            <path d="M22 46 L16 30 L11 22 M27 28 L26 11 M34 28 L36 11 M40 30 L43 14" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                            <rect x="22" y="28" width="21" height="18" rx="5" fill="#334155"/>
+                            <!-- Separation Arrow -->
+                            <line x1="12" y1="21" x2="26" y2="12" stroke="#34d399" stroke-width="2" stroke-dasharray="2 2"/>
+                            <circle cx="11" cy="22" r="3.5" fill="#34d399"/>
+                            <circle cx="26" cy="11" r="3.5" fill="#34d399"/>
+                        </svg>
+                        <div class="text-[9px] font-bold text-emerald-300">3. OPEN</div>
+                        <p class="text-[8.5px] leading-tight text-slate-400 mt-0.5">Separate tips slightly to re-arm</p>
+                    </div>
+                </div>
+
+                <!-- Classic Finger-Gun Tip Card (Shown when FINGER GUN tab is selected) -->
+                <div id="coachCardsGun" class="hidden rounded-lg bg-slate-900/90 border border-slate-800 p-2 text-[10px] text-slate-300 leading-snug">
+                    <p class="mb-1"><strong class="text-sky-300">FINGER-GUN TIP:</strong> Point index finger forward &amp; curl ring/pinky. <span class="text-amber-300 font-semibold">Angle your hand ~30&deg; sideways</span> so the webcam clearly sees your thumb hammer!</p>
+                    <p class="text-slate-400 text-[9.5px]">Raise thumb up past green line to <span class="text-emerald-300 font-bold">COCK</span>, then snap thumb down to <span class="text-red-400 font-bold">FIRE</span>.</p>
+                </div>
+
+                <p class="mt-2 text-[9.5px] text-slate-400 leading-tight text-center">
+                    Works on <span class="text-amber-300 font-semibold">Ducks</span>, <span class="text-sky-300 font-semibold">GAME A / B</span> Title Menu &amp; <span class="text-emerald-300 font-semibold">SKIP / GAME OVER</span>!
+                </p>
+            </div>
+
+            <!-- Calibration Sliders: Trigger Sensitivity, Aim Smoothing & Active Frame Margin -->
+            <div class="space-y-2 rounded-lg bg-slate-900/70 border border-slate-800/90 p-2.5 text-[11px]">
+                <div>
+                    <div class="flex justify-between mb-0.5">
+                        <label id="lblTriggerSens" for="sliderTriggerSens" class="text-slate-300 font-semibold">Pinch Sensitivity</label>
+                        <span id="valTriggerSens" class="text-sky-300 font-mono text-[10px]">55%</span>
+                    </div>
+                    <input id="sliderTriggerSens" type="range" min="20" max="85" value="55" class="retro-slider">
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-0.5">
+                        <label for="sliderAimSmooth" class="text-slate-300 font-semibold">Aim Stabilization</label>
+                        <span id="valAimSmooth" class="text-sky-300 font-mono text-[10px]">60%</span>
+                    </div>
+                    <input id="sliderAimSmooth" type="range" min="10" max="90" value="60" class="retro-slider">
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-0.5">
+                        <label for="sliderActiveZone" class="text-slate-300 font-semibold">Active Aim Zone Padding</label>
+                        <span id="valActiveZone" class="text-emerald-300 font-mono text-[10px]">20%</span>
+                    </div>
+                    <input id="sliderActiveZone" type="range" min="10" max="32" value="20" class="retro-slider">
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Helpful Footer Legend -->
+    <footer class="w-full max-w-[1160px] mt-3 px-2 text-center text-[11px] text-slate-400 font-sans">
+        3 Zapper shells per wave &bull; Point with Mouse, Touch, or <span class="text-emerald-300 font-semibold">Webcam Pinch-to-Shoot</span> &bull; Hit 10/10 birds for a <span class="text-amber-300 font-bold">10,000 PT PERFECT</span> bonus!
+    </footer>
+
+    <!-- ============================================================================
+         CORE GAME ENGINE + MEDIAPIPE WEBCAM PINCH-TO-SHOOT & FINGER-GUN CONTROLLER
+         ============================================================================ -->
+    <script type="module">
+        // ------------------------------------------------------------------------
+        // 1. NES 2A03 WEB AUDIO CHIPTUNE SYNTHESIZER (No External Audio Files)
+        // ------------------------------------------------------------------------
+        class Nes2A03Audio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.masterGain = null;
+                this.pulse25Wave = null;
+                this.pulse50Wave = null;
+                this.triangleWave = null;
+                this.noiseBuffer = null;
+                this.metallicNoiseBuffer = null;
+                this.activeNodes = new Set();
+            }
+
+            init() {
+                if (this.ctx) {
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                    return;
+                }
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = this.muted ? 0 : 0.34;
+                    this.masterGain.connect(this.ctx.destination);
+
+                    // Build authentic 25% Duty Cycle Pulse Wave via Fourier series
+                    const harmonics = 32;
+                    const real25 = new Float32Array(harmonics);
+                    const imag25 = new Float32Array(harmonics);
+                    const real50 = new Float32Array(harmonics);
+                    const imag50 = new Float32Array(harmonics);
+                    const realTri = new Float32Array(harmonics);
+                    const imagTri = new Float32Array(harmonics);
+
+                    for (let n = 1; n < harmonics; n++) {
+                        // 25% pulse wave
+                        imag25[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25);
+                        // 50% square wave
+                        if (n % 2 === 1) {
+                            imag50[n] = 4 / (n * Math.PI);
+                            // Triangle wave harmonics (odd harmonics alternating sign, 1/n^2)
+                            const sign = ((n - 1) / 2) % 2 === 0 ? 1 : -1;
+                            imagTri[n] = sign * (8 / (Math.PI * Math.PI * n * n));
+                        }
+                    }
+                    this.pulse25Wave = this.ctx.createPeriodicWave(real25, imag25);
+                    this.pulse50Wave = this.ctx.createPeriodicWave(real50, imag50);
+                    this.triangleWave = this.ctx.createPeriodicWave(realTri, imagTri);
+
+                    // Build 1-bit LFSR-style crisp white noise buffer
+                    const sr = this.ctx.sampleRate;
+                    this.noiseBuffer = this.ctx.createBuffer(1, sr * 1.5, sr);
+                    const data = this.noiseBuffer.getChannelData(0);
+                    let lfsr = 0x7fff;
+                    for (let i = 0; i < data.length; i++) {
+                        if (i % 2 === 0) {
+                            const bit = ((lfsr >> 0) ^ (lfsr >> 1)) & 1;
+                            lfsr = (lfsr >> 1) | (bit << 14);
+                        }
+                        data[i] = (lfsr & 1) ? 0.8 : -0.8;
+                    }
+
+                    // Short-loop metallic noise buffer
+                    this.metallicNoiseBuffer = this.ctx.createBuffer(1, sr * 0.5, sr);
+                    const mData = this.metallicNoiseBuffer.getChannelData(0);
+                    let mLfsr = 0x007f;
+                    for (let i = 0; i < mData.length; i++) {
+                        if (i % 3 === 0) {
+                            const bit = ((mLfsr >> 0) ^ (mLfsr >> 6)) & 1;
+                            mLfsr = (mLfsr >> 1) | (bit << 14);
+                        }
+                        mData[i] = (mLfsr & 1) ? 0.75 : -0.75;
+                    }
+                } catch (err) {
+                    console.warn('Web Audio init skipped:', err);
+                }
+            }
+
+            setMuted(muteState) {
+                this.muted = muteState;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.34, this.ctx.currentTime);
+                }
+                if (this.muted) {
+                    this.stopAllMusic();
+                }
+            }
+
+            stopAllMusic() {
+                this.activeNodes.forEach(node => {
+                    try { node.stop(); } catch (e) {}
+                });
+                this.activeNodes.clear();
+            }
+
+            noteToFreq(note) {
+                if (typeof note === 'number') return note;
+                const map = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+                const match = /^([A-G][#b]?)(-?\d)$/.exec(note);
+                if (!match) return 440;
+                const semitone = map[match[1]];
+                const octave = parseInt(match[2], 10);
+                const midi = (octave + 1) * 12 + semitone;
+                return 440 * Math.pow(2, (midi - 69) / 12);
+            }
+
+            playTone({ freq, endFreq = null, start = 0, duration = 0.12, type = 'pulse25', gain = 0.28, trackable = false }) {
+                if (!this.ctx || this.muted) return;
+                const t0 = this.ctx.currentTime + start;
+                const t1 = t0 + duration;
+
+                const osc = this.ctx.createOscillator();
+                const env = this.ctx.createGain();
+
+                if (type === 'pulse25' && this.pulse25Wave) osc.setPeriodicWave(this.pulse25Wave);
+                else if (type === 'pulse50' && this.pulse50Wave) osc.setPeriodicWave(this.pulse50Wave);
+                else if (type === 'triangle' && this.triangleWave) osc.setPeriodicWave(this.triangleWave);
+                else osc.type = 'square';
+
+                const f0 = this.noteToFreq(freq);
+                osc.frequency.setValueAtTime(f0, t0);
+                if (endFreq !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, this.noteToFreq(endFreq)), t1);
+                }
+
+                env.gain.setValueAtTime(0.001, t0);
+                env.gain.linearRampToValueAtTime(gain, t0 + 0.006);
+                env.gain.setValueAtTime(gain * 0.9, Math.max(t0 + 0.007, t1 - 0.02));
+                env.gain.exponentialRampToValueAtTime(0.0008, t1);
+
+                osc.connect(env);
+                env.connect(this.masterGain);
+
+                if (trackable) {
+                    this.activeNodes.add(osc);
+                    osc.onended = () => this.activeNodes.delete(osc);
+                }
+
+                osc.start(t0);
+                osc.stop(t1 + 0.01);
+            }
+
+            playNoise({ start = 0, duration = 0.1, gain = 0.3, filterFreq = 2200, filterType = 'bandpass', metallic = false, decay = true }) {
+                if (!this.ctx || this.muted || !this.noiseBuffer) return;
+                const t0 = this.ctx.currentTime + start;
+                const t1 = t0 + duration;
+
+                const src = this.ctx.createBufferSource();
+                src.buffer = metallic ? this.metallicNoiseBuffer : this.noiseBuffer;
+                src.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = filterType;
+                filter.frequency.setValueAtTime(filterFreq, t0);
+
+                const env = this.ctx.createGain();
+                env.gain.setValueAtTime(gain, t0);
+                if (decay) {
+                    env.gain.exponentialRampToValueAtTime(0.001, t1);
+                } else {
+                    env.gain.setValueAtTime(gain, Math.max(t0, t1 - 0.01));
+                    env.gain.linearRampToValueAtTime(0.001, t1);
+                }
+
+                src.connect(filter);
+                filter.connect(env);
+                env.connect(this.masterGain);
+
+                src.start(t0);
+                src.stop(t1 + 0.01);
+            }
+
+            // Subtle mechanical click when player cocks thumb hammer
+            playHammerCock() {
+                this.init();
+                this.playTone({ freq: 1180, endFreq: 1680, duration: 0.025, type: 'pulse25', gain: 0.09 });
+            }
+
+            // 1. Menu Cursor Blip
+            playBlip() {
+                this.init();
+                this.playTone({ freq: 'E6', duration: 0.055, type: 'pulse25', gain: 0.22 });
+            }
+
+            // 2. Zapper Light-Gun Shot Blast
+            playZapperShot() {
+                this.init();
+                this.playNoise({ start: 0, duration: 0.14, gain: 0.65, filterFreq: 1800, filterType: 'lowpass' });
+                this.playNoise({ start: 0, duration: 0.05, gain: 0.5, filterFreq: 4800, filterType: 'highpass' });
+                this.playTone({ freq: 240, endFreq: 48, start: 0, duration: 0.11, type: 'triangle', gain: 0.55 });
+                this.playTone({ freq: 520, endFreq: 90, start: 0, duration: 0.06, type: 'pulse50', gain: 0.32 });
+            }
+
+            // 3. Wing Flap Crisp Noise Tick
+            playFlap() {
+                if (!this.ctx || this.muted) return;
+                this.playNoise({ start: 0, duration: 0.032, gain: 0.15, filterFreq: 3200, filterType: 'bandpass' });
+            }
+
+            // 4. Classic Nasal Duck Quack
+            playQuack(pitchBoost = 1) {
+                if (!this.ctx || this.muted) return;
+                this.playTone({ freq: 310 * pitchBoost, endFreq: 470 * pitchBoost, start: 0, duration: 0.055, type: 'pulse25', gain: 0.22 });
+                this.playTone({ freq: 460 * pitchBoost, endFreq: 240 * pitchBoost, start: 0.055, duration: 0.075, type: 'pulse25', gain: 0.20 });
+                this.playNoise({ start: 0.01, duration: 0.09, gain: 0.12, filterFreq: 1300, filterType: 'bandpass', metallic: true });
+            }
+
+            // 5. Companion Sniff
+            playSniff() {
+                this.init();
+                this.playNoise({ start: 0, duration: 0.05, gain: 0.22, filterFreq: 2600, filterType: 'bandpass' });
+                this.playNoise({ start: 0.09, duration: 0.05, gain: 0.25, filterFreq: 3100, filterType: 'bandpass' });
+            }
+
+            // 6. Companion Triple Bark!
+            playBark() {
+                this.init();
+                [0, 0.15, 0.30].forEach((offset, idx) => {
+                    const top = 620 + idx * 45;
+                    this.playTone({ freq: 260, endFreq: top, start: offset, duration: 0.045, type: 'pulse50', gain: 0.34 });
+                    this.playTone({ freq: top, endFreq: 210, start: offset + 0.045, duration: 0.055, type: 'pulse50', gain: 0.30 });
+                    this.playNoise({ start: offset, duration: 0.07, gain: 0.22, filterFreq: 1900, filterType: 'bandpass' });
+                });
+            }
+
+            // 7. Bird Shot Smack
+            playBirdHit() {
+                this.init();
+                this.playTone({ freq: 920, endFreq: 260, start: 0, duration: 0.09, type: 'pulse50', gain: 0.35 });
+                this.playNoise({ start: 0, duration: 0.08, gain: 0.35, filterFreq: 2400, filterType: 'bandpass', metallic: true });
+            }
+
+            // 8. Bird Spiraling Down Whistle
+            playFallingWhistle(duration = 0.85) {
+                if (!this.ctx || this.muted) return null;
+                const t0 = this.ctx.currentTime;
+                const t1 = t0 + duration;
+
+                const osc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const env = this.ctx.createGain();
+
+                if (this.pulse25Wave) osc.setPeriodicWave(this.pulse25Wave);
+                else osc.type = 'square';
+
+                osc.frequency.setValueAtTime(1550, t0);
+                osc.frequency.exponentialRampToValueAtTime(340, t1);
+
+                lfo.frequency.setValueAtTime(28, t0);
+                lfoGain.gain.setValueAtTime(55, t0);
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                env.gain.setValueAtTime(0.22, t0);
+                env.gain.linearRampToValueAtTime(0.18, Math.max(t0, t1 - 0.04));
+                env.gain.linearRampToValueAtTime(0.001, t1);
+
+                osc.connect(env);
+                env.connect(this.masterGain);
+
+                osc.start(t0);
+                lfo.start(t0);
+                osc.stop(t1 + 0.02);
+                lfo.stop(t1 + 0.02);
+                return osc;
+            }
+
+            // 9. Bird Hits Ground Thud
+            playGroundThud() {
+                this.init();
+                this.playTone({ freq: 165, endFreq: 42, start: 0, duration: 0.13, type: 'triangle', gain: 0.6 });
+                this.playNoise({ start: 0, duration: 0.10, gain: 0.38, filterFreq: 650, filterType: 'lowpass' });
+            }
+
+            // 10. Companion Caught Bird(s) Triumph Jingle
+            playCatchFanfare() {
+                this.init();
+                const notes = [
+                    { n: 'G4', s: 0.00, d: 0.09 },
+                    { n: 'C5', s: 0.09, d: 0.09 },
+                    { n: 'E5', s: 0.18, d: 0.09 },
+                    { n: 'G5', s: 0.27, d: 0.16 },
+                    { n: 'E5', s: 0.45, d: 0.09 },
+                    { n: 'G5', s: 0.55, d: 0.30 }
+                ];
+                const bass = [
+                    { n: 'C3', s: 0.00, d: 0.26 },
+                    { n: 'E3', s: 0.27, d: 0.18 },
+                    { n: 'G3', s: 0.45, d: 0.10 },
+                    { n: 'C4', s: 0.55, d: 0.30 }
+                ];
+                notes.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'pulse25', gain: 0.28, trackable: true }));
+                bass.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'triangle', gain: 0.36, trackable: true }));
+            }
+
+            // 11. Iconic Cheeky Companion Laugh (Ha-ha-ha-ha-ha!)
+            playDogLaugh() {
+                this.init();
+                for (let i = 0; i < 6; i++) {
+                    const s = i * 0.135;
+                    const drop = i * 18;
+                    this.playTone({
+                        freq: 520 - drop,
+                        endFreq: 760 - drop,
+                        start: s,
+                        duration: 0.055,
+                        type: 'pulse25',
+                        gain: 0.28,
+                        trackable: true
+                    });
+                    this.playTone({
+                        freq: 740 - drop,
+                        endFreq: 420 - drop,
+                        start: s + 0.055,
+                        duration: 0.05,
+                        type: 'pulse25',
+                        gain: 0.22,
+                        trackable: true
+                    });
+                    this.playNoise({
+                        start: s,
+                        duration: 0.045,
+                        gain: 0.11,
+                        filterFreq: 2800,
+                        filterType: 'bandpass'
+                    });
+                }
+            }
+
+            // 12. Jaunty Round Start / Dog Walk Intro Melody
+            playRoundIntroJingle() {
+                this.init();
+                this.stopAllMusic();
+                const melody = [
+                    { n: 'C5', s: 0.00, d: 0.14 },
+                    { n: 'E5', s: 0.16, d: 0.14 },
+                    { n: 'G5', s: 0.32, d: 0.14 },
+                    { n: 'E5', s: 0.48, d: 0.14 },
+                    { n: 'F5', s: 0.64, d: 0.14 },
+                    { n: 'A5', s: 0.80, d: 0.22 },
+                    { n: 'G5', s: 1.06, d: 0.22 },
+
+                    { n: 'F5', s: 1.36, d: 0.14 },
+                    { n: 'D5', s: 1.52, d: 0.14 },
+                    { n: 'B4', s: 1.68, d: 0.14 },
+                    { n: 'G4', s: 1.84, d: 0.14 },
+                    { n: 'C5', s: 2.02, d: 0.42 }
+                ];
+                const bass = [
+                    { n: 'C3', s: 0.00, d: 0.30 },
+                    { n: 'G3', s: 0.32, d: 0.30 },
+                    { n: 'F3', s: 0.64, d: 0.40 },
+                    { n: 'G3', s: 1.06, d: 0.28 },
+                    { n: 'G3', s: 1.36, d: 0.30 },
+                    { n: 'D3', s: 1.68, d: 0.30 },
+                    { n: 'C3', s: 2.02, d: 0.42 }
+                ];
+                melody.forEach(m => this.playTone({ freq: m.n, start: m.s, duration: m.d, type: 'pulse25', gain: 0.27, trackable: true }));
+                bass.forEach(b => this.playTone({ freq: b.n, start: b.s, duration: b.d, type: 'triangle', gain: 0.36, trackable: true }));
+            }
+
+            // 13. Title Screen Fanfare
+            playTitleFanfare() {
+                this.init();
+                this.stopAllMusic();
+                const lead = [
+                    { n: 'G4', s: 0.00, d: 0.12 }, { n: 'C5', s: 0.14, d: 0.12 }, { n: 'E5', s: 0.28, d: 0.12 },
+                    { n: 'G5', s: 0.42, d: 0.26 }, { n: 'E5', s: 0.72, d: 0.12 }, { n: 'G5', s: 0.86, d: 0.28 },
+                    { n: 'A5', s: 1.18, d: 0.16 }, { n: 'G5', s: 1.36, d: 0.16 }, { n: 'F5', s: 1.54, d: 0.16 },
+                    { n: 'E5', s: 1.72, d: 0.16 }, { n: 'D5', s: 1.90, d: 0.22 }, { n: 'C5', s: 2.16, d: 0.44 }
+                ];
+                const harmony = [
+                    { n: 'E4', s: 0.00, d: 0.12 }, { n: 'G4', s: 0.14, d: 0.12 }, { n: 'C5', s: 0.28, d: 0.12 },
+                    { n: 'E5', s: 0.42, d: 0.26 }, { n: 'C5', s: 0.72, d: 0.12 }, { n: 'E5', s: 0.86, d: 0.28 },
+                    { n: 'F5', s: 1.18, d: 0.16 }, { n: 'E5', s: 1.36, d: 0.16 }, { n: 'D5', s: 1.54, d: 0.16 },
+                    { n: 'C5', s: 1.72, d: 0.16 }, { n: 'B4', s: 1.90, d: 0.22 }, { n: 'E4', s: 2.16, d: 0.44 }
+                ];
+                lead.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'pulse25', gain: 0.26, trackable: true }));
+                harmony.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'triangle', gain: 0.30, trackable: true }));
+            }
+
+            // 14. Round Clear, Tally Beeps & Perfect Bonus Fanfares
+            playTallyBeep(stepIdx = 0) {
+                this.init();
+                const baseFreq = 780 + (stepIdx % 10) * 35;
+                this.playTone({ freq: baseFreq, duration: 0.055, type: 'pulse25', gain: 0.24 });
+            }
+
+            playRoundClear() {
+                this.init();
+                const seq = [
+                    { n: 'C5', s: 0.00, d: 0.11 }, { n: 'D5', s: 0.12, d: 0.11 }, { n: 'E5', s: 0.24, d: 0.11 },
+                    { n: 'F5', s: 0.36, d: 0.11 }, { n: 'G5', s: 0.48, d: 0.22 }, { n: 'E5', s: 0.72, d: 0.14 },
+                    { n: 'C6', s: 0.88, d: 0.42 }
+                ];
+                seq.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'pulse25', gain: 0.28, trackable: true }));
+            }
+
+            playPerfectFanfare() {
+                this.init();
+                const seq = [
+                    { n: 'C5', s: 0.00, d: 0.10 }, { n: 'E5', s: 0.11, d: 0.10 }, { n: 'G5', s: 0.22, d: 0.10 },
+                    { n: 'C6', s: 0.33, d: 0.20 }, { n: 'G5', s: 0.55, d: 0.10 }, { n: 'C6', s: 0.67, d: 0.18 },
+                    { n: 'D6', s: 0.87, d: 0.12 }, { n: 'E6', s: 1.01, d: 0.45 }
+                ];
+                const bass = [
+                    { n: 'C3', s: 0.00, d: 0.32 }, { n: 'E3', s: 0.33, d: 0.32 },
+                    { n: 'G3', s: 0.67, d: 0.32 }, { n: 'C4', s: 1.01, d: 0.45 }
+                ];
+                seq.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'pulse25', gain: 0.29, trackable: true }));
+                bass.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'triangle', gain: 0.36, trackable: true }));
+            }
+
+            // 15. Classic Sad Descending Game Over Melody
+            playGameOver() {
+                this.init();
+                this.stopAllMusic();
+                const sad = [
+                    { n: 'G4', s: 0.00, d: 0.22 },
+                    { n: 'F#4', s: 0.24, d: 0.22 },
+                    { n: 'F4', s: 0.48, d: 0.22 },
+                    { n: 'E4', s: 0.72, d: 0.55 }
+                ];
+                const bass = [
+                    { n: 'C3', s: 0.00, d: 0.22 },
+                    { n: 'B2', s: 0.24, d: 0.22 },
+                    { n: 'Bb2', s: 0.48, d: 0.22 },
+                    { n: 'A2', s: 0.72, d: 0.55 }
+                ];
+                sad.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'pulse50', gain: 0.28, trackable: true }));
+                bass.forEach(x => this.playTone({ freq: x.n, start: x.s, duration: x.d, type: 'triangle', gain: 0.36, trackable: true }));
+            }
+        }
+
+        const sfx = new Nes2A03Audio();
+
+        // ------------------------------------------------------------------------
+        // 2. PIXEL-ART SPRITE COMPILER, WILDFOWL & NES HOUND SPRITES
+        // ------------------------------------------------------------------------
+        function padRows(rows, width) {
+            return rows.map(r => r.slice(0, width).padEnd(width, '.'));
+        }
+
+        function compileSprite(matrix, palette, flipX = false) {
+            const h = matrix.length;
+            const w = matrix[0].length;
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d');
+
+            for (let y = 0; y < h; y++) {
+                const row = matrix[y];
+                for (let x = 0; x < w; x++) {
+                    const ch = row[x];
+                    if (ch === '.' || ch === ' ') continue;
+                    const color = palette[ch];
+                    if (!color) continue;
+                    octx.fillStyle = color;
+                    const drawX = flipX ? (w - 1 - x) : x;
+                    octx.fillRect(drawX, y, 1, 1);
+                }
+            }
+            return off;
+        }
+
+        // 3 NES Wildfowl Color Tiers (0: Forest Mallard, 1: Cobalt Swift Teal, 2: Crimson/Gold Speedster)
+        const BIRD_PALETTES = [
+            { H: '#00a800', B: '#4c1c00', V: '#b85818', Y: '#fca044', W: '#ffffff', K: '#000000' },
+            { H: '#0058f8', B: '#3cbcfc', V: '#d82800', Y: '#f8b800', W: '#ffffff', K: '#000000' },
+            { H: '#d82800', B: '#780048', V: '#f8b800', Y: '#fca044', W: '#ffffff', K: '#000000' }
+        ];
+
+        const BIRD_MATRICES = {
+            horiz0: padRows([
+                '......KKKK..............',
+                '.....KBBBBK.............',
+                '....KBBBBBBK....KKKK....',
+                '....KBBBBBBBK..KHHHHK...',
+                '.....KBBBBBBBK.KHHWHHK..',
+                '.....KBBBBBBBBKKHHKHHK..',
+                '.KKKKKBBBBBBBBWWKKKKYYYY',
+                'KBBBBBBBBBBBBWWVVVVVYYYK',
+                '.KKKBBBBBBBBBVVVVVVVKK..',
+                '....KKKKKKKKVVVVVVVK....',
+                '.....YYKKKKKKVVVVVK.....',
+                '....YY.......KKKKK......'
+            ], 24),
+
+            horiz1: padRows([
+                '................KKKK....',
+                '...............KHHHHK...',
+                '..............KHHWHHK...',
+                '..............KHHKHHK...',
+                '.KKKK..KKKKKKKWWKKKKYYYY',
+                'KBBBBKKBBBBBBBWWVVVVYYYK',
+                '.KKBBBBBBBBBBBVVVVVVKK..',
+                '...KBBBBBBBBBVVVVVVK....',
+                '....KKKKKKKKVVVVVVK.....',
+                '.....YY....KKKKKKK......',
+                '....YY..................',
+                '........................'
+            ], 24),
+
+            horiz2: padRows([
+                '................KKKK....',
+                '...............KHHHHK...',
+                '..............KHHWHHK...',
+                '.....KKKKKKKKKKHHKHHK...',
+                '.KKKKBBBBBBBBBWWKKKKYYYY',
+                'KBBBBBBBBBBBBBWWVVVVYYYK',
+                '.KKKBBBBBBBBBVVVVVVVKK..',
+                '....KKBBBBBBKVVVVVVK....',
+                '.....KBBBBBBK.KKKKK.....',
+                '.....KBBBBBK...YY.......',
+                '......KBBBK...YY........',
+                '.......KKK..............'
+            ], 24),
+
+            diag0: padRows([
+                '............KKKK......',
+                '...........KHHHHK YYYY',
+                '..........KHHWHHKYYYY.',
+                '...KKKK...KHHKHHKKK...',
+                '..KBBBBK...KWWWWK.....',
+                '.KBBBBBBK.KVVVVVVK....',
+                '.KBBBBBBBKKVVVVVVK....',
+                '..KBBBBBBBBVVVVVVK....',
+                '...KBBBBBBBBVVVVKK....',
+                '....KBBBBBBBKKKKBBK...',
+                '....KBBBBBBBBBBBBBBK..',
+                '...KBBBBBK..KBBBBBBK..',
+                '..KBBBBK.....KBBBBK...',
+                '..KYYKK.......KKKK....',
+                '.YY...................'
+            ], 22),
+
+            diag1: padRows([
+                '............KKKK......',
+                '...........KHHHHK YYYY',
+                '..........KHHWHHKYYYY.',
+                '..........KHHKHHKKK...',
+                '...........KWWWWK.....',
+                '......KKKKKVVVVVVK....',
+                '....KKBBBBBVVVVVVK....',
+                '...KBBBBBBBVVVVVVK....',
+                '..KBBBBBBBBBVVVVK.....',
+                '.KBBBBBBBBBBKKKK......',
+                '.KBBBBKKBBBBK.........',
+                '..KKKK..KBBBK.........',
+                '......YY.KKKK.........',
+                '.....YY...............',
+                '......................'
+            ], 22),
+
+            shot: padRows([
+                '..KK............KK....',
+                '.KBBK...KKKK...KBBK...',
+                '.KBBBK.KHHHHK.KBBBK...',
+                'KBBBBKKHWWWWWHKKBBBBK.',
+                'KBBBBBKHWKWKWHKBBBBBK.',
+                'KBBBBBKHWKWKWHKBBBBBK.',
+                '.KBBBBKKHWWWHKKBBBBK..',
+                '.KBBBBBKYYYYYKBBBBBK..',
+                '..KBBBBKYYYYYKBBBBK...',
+                '...KBBBWWWWWWWBBBK....',
+                '...KBBBVVVVVVVBBBK....',
+                '....KBBVVVVVVVBBK.....',
+                '....KBBVVVVVVVBBK.....',
+                '.....KKKKKKKKKKK......',
+                '....YY.........YY.....',
+                '...YY...........YY....'
+            ], 22),
+
+            fall: padRows([
+                '....YY......YY....',
+                '.....YY....YY.....',
+                '.....KKKKKKKK.....',
+                '....KBBBBBBBBK....',
+                '...KBBBVVVVBBBK...',
+                '...KBBBVVVVBBBK...',
+                '..KBBBBVVVVBBBBK..',
+                '..KBBBBWWWWBBBBK..',
+                '...KKKKHHHHKKKK...',
+                '......KHHHHK......',
+                '.....KHHWHHHK.....',
+                '.....KHHKHHHK.....',
+                '......KKYYYYK.....',
+                '.......KYYYY......',
+                '........KK........'
+            ], 18)
+        };
+
+        const BIRD_SPRITES = BIRD_PALETTES.map(pal => {
+            const rH0 = compileSprite(BIRD_MATRICES.horiz0, pal, false);
+            const rH1 = compileSprite(BIRD_MATRICES.horiz1, pal, false);
+            const rH2 = compileSprite(BIRD_MATRICES.horiz2, pal, false);
+            const lH0 = compileSprite(BIRD_MATRICES.horiz0, pal, true);
+            const lH1 = compileSprite(BIRD_MATRICES.horiz1, pal, true);
+            const lH2 = compileSprite(BIRD_MATRICES.horiz2, pal, true);
+
+            const rD0 = compileSprite(BIRD_MATRICES.diag0, pal, false);
+            const rD1 = compileSprite(BIRD_MATRICES.diag1, pal, false);
+            const lD0 = compileSprite(BIRD_MATRICES.diag0, pal, true);
+            const lD1 = compileSprite(BIRD_MATRICES.diag1, pal, true);
+
+            return {
+                right: { horiz: [rH0, rH1, rH2, rH1], diag: [rD0, rD1] },
+                left:  { horiz: [lH0, lH1, lH2, lH1], diag: [lD0, lD1] },
+                shot:  compileSprite(BIRD_MATRICES.shot, pal, false),
+                fallA: compileSprite(BIRD_MATRICES.fall, pal, false),
+                fallB: compileSprite(BIRD_MATRICES.fall, pal, true)
+            };
+        });
+
+        // Classic NES Hunting Hound — Exact 4-Color Reference Palette
+        const HOUND_PAL = {
+            B: '#9C4200',
+            D: '#4C1C00',
+            W: '#FFFFFF',
+            K: '#000000'
+        };
+
+        const HOUND_MATRICES = {
+            alert: padRows([
+                '......................KKKK..................',
+                '.....................KKDDKK.................',
+                '.....................KBBDKK.....KKKK........',
+                '.......B.............KBBDDK....KKKKKK.......',
+                '......DBB...........KKBBDKK...KKKKKKK.......',
+                '......DBB...........KBBDKK....KKKKK.........',
+                '......DBB...........KBBDK.....KKKK..........',
+                '......DBB...........KBBDDK....KKK...........',
+                '......DBB............KBBDKK..KKBBBB.........',
+                '......DBB.............KKDDKKKKBBBBKK........',
+                '......DBB...............KKKKBBBBBBWWK.......',
+                '......DBB.................BBBBBBBWWWW.......',
+                '......DB..................BBBBBBWWKWW...KKKK',
+                '.....BBBBBB..............BBBBBBBWWK.KW..KKWK',
+                '....BBBBBBBBB............BBBBBBBWWKWWWWWKKKK',
+                '...BBBBBBBBBBB..........KBBBBBBBWWBWWWWWWKK.',
+                '...BBBBBBBBBBBBB........KBBBBBBBWBBWWKWWWWWW',
+                '..BBBBBBBBBBBBBBBB.....BKBBBBBBBBKWWWWWKWWWW',
+                '..BBBBBBBBBBBBBBBBBB..BBKBBBBBBBKWWWKWWWWWWW',
+                '..BBBBBBBBBBBBBBBBBBBBBBKKBBBBBBWWWWWWWWKWWW',
+                '...BBBBBBBBBBBBBBBBBBBBBBKBBBBWWWWWWWKWWWWW.',
+                '...BBBBBBBBDBBBBBBBBBBBBBKKBBBWWKKKKWWWWWW..',
+                '..BBBBBBBBDBBBBBBBBBBBBBBBKKBBWWKKKKKWWWW...',
+                '.BBBBBBBBDDBBBBBBBBBBBDBB..KKBWWKKK.........',
+                '.BBBBBBDDDDDBBBBBBBBBBDDB...K.WWKKDD........',
+                'BBBBBB.DDDDDDBBBBBBBBDDBB......WKDDKD.......',
+                'BBBBB...DDDD..DBBBBBBDBBB.......KDDKDD......',
+                'BBBB.....DDDD..DBBBBBBBBB........DDDDD......',
+                'BBBB.....DDDDD...DDDDDBBBB.......DDDDD......',
+                'BBBB......DDDDD..DDDDDBBBBB.......DDD.......',
+                'BBBB......DDDDDD.DDDDDBBBBBBB...............',
+                'BBBB.......DDDDKD.DDDDBBBBBBBBBB............',
+                'BKKB.......DDDDKK.DDDDBBBBBBBBKB............',
+                'KKBB.......DDDDKK.DDKDBBBBBBBBKKB...........',
+                'BBBB.....KKKKKKKKKKKKKKKKBBBBBBKBKKKKKKK....',
+                'KKKKKKKKKK.............KKKKKKKKKKKKK........'
+            ], 44),
+
+            walk1: padRows([
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '....DB......................................',
+                '....DBB...................BBBBBB............',
+                '.....DBB................BBBBBBBBKK..........',
+                '.....DBB...............KBBBBBBBBWWK.........',
+                '......DBB.............KDBBBBBBBBWWWW........',
+                '......DBB............KBDBBBBBBBWWKWW....KKKK',
+                '.......DB............KBDBBBBBBBWWKKW....KKWK',
+                '......BBBBBB.........KBDBBBBBBBWWKWWWWWWKKKK',
+                '.....BBBBBBBBB.......KBDDKBBBBBBWWWWWWWWKK..',
+                '....BBBBBBBBBBBB.....KDDDKBBBBBBWWKWWWWWWWWW',
+                '...BBBBBBBBBBBBBBBB..KKKKKBBBBBBWWWWWKWWWWWW',
+                '...BBBBBBBBBBBBBBBBBBBBBKKBBBBBBWWKWWWWWWWWW',
+                '...BBBBBBBBBBBBBBBBBBBBBBKBBBBBBWWWWWWKWWWWW',
+                '...BBBBBBBBDBBBBBBBBBBBBBKKBBBBWWWWWKWWWWWW.',
+                '...BBBBBBBBDDBBBBBBBBBBBBBKKBBBWWWWWWWWWWW..',
+                '..BBBBBBBBDDBBBBBBBBBBBDBB.KKBBWWKKKKKWWW...',
+                '..BBBBBBDDDDDBBBBBBBBBBDDB...KK................',
+                '.BBBBBB.DDDDDDBBBBBBBBDDBB..................',
+                '.BBBBB...DDDDD.DBBBBBBDBBB..................',
+                'BBBBB.....DDDD..DDDDDDBBBBB.................',
+                'BBBB.......DDDD..DDDDDBBBBBB................',
+                'BBBB.......DDDDD..DDDDBBBBBBB...............',
+                'BBBB........DDDDD..DDDBBBBBBBB..............',
+                'BBBB........DDDDDD.DDDDBBBBBBBBB............',
+                'BBBB.........DDDDK..DDDBBBBBBBBBBB..........',
+                'BKKB.........DDDDKK.DDKDBBBBBBBBKB..........',
+                'KKBB.........DDDDKK.DDDDBBBBBBBBKKB.........',
+                'BBBB.......KKKKKKKKKKKKKKBBBBBBBBKBKKKKK....',
+                'KKKKKKKKKKKK...........KKKKKKKKKKKKK........'
+            ], 44),
+
+            walk2: padRows([
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '......B.....................................',
+                '.....DBB....................................',
+                '.....DBB....................................',
+                '.....DBB...................BBBBBB...........',
+                '......DBB................BBBBBBBBKK.........',
+                '......DBB...............KBBBBBBBBWWK........',
+                '.......DB..............KDBBBBBBBBWWWW.......',
+                '.......DB.............KBDBBBBBBBWWKWW...KKKK',
+                '......BBBBBB..........KBDBBBBBBBWWKKW...KKWK',
+                '.....BBBBBBBBB........KBDBBBBBBBWWKWWWWWKKKK',
+                '....BBBBBBBBBBBB......KBDDKBBBBBBWWWWWWWKK..',
+                '...BBBBBBBBBBBBBBBB...KDDDKBBBBBBWWKWWWWWWWW',
+                '...BBBBBBBBBBBBBBBBBBBKKKKKBBBBBBWWWWWKWWWWW',
+                '...BBBBBBBBBBBBBBBBBBBBBBKKBBBBBBWWKWWWWWWWW',
+                '...BBBBBBBBBBBBBBBBBBBBBBBKBBBBBBWWWWWWKWWWW',
+                '....BBBBBBBDBBBBBBBBBBBBBBKKBBBBWWWWWKWWWWW.',
+                '....BBBBBBBDDBBBBBBBBBBBBBBKKBBBWWWWWWWWWW..',
+                '....BBBBBBDDDBBBBBBBBBBBDBB.KKBBWWKKKKWWW...',
+                '.....BBBBBDDDDBBBBBBBBBBDDB...KK............',
+                '.....BBBBBBDDDDBBBBBBBBDDBB.................',
+                '......BBBBBDDDD..BBBBBBDDDD.................',
+                '......BBBBBDDDD..BBBBBBDDDD.................',
+                '.......BBBBDDDD...BBBBBDDDDD................',
+                '.......BBBBDDDD...BBBBBBDDDD................',
+                '.......BBBBDDDD....BBBBBDDDDD...............',
+                '.......BBBBDDDDD...BBBBBBDDDD...............',
+                '.......BBBBDDDDK....BBBBBBDDDK..............',
+                '.......BBKBDDDDKK...BBBBBBDDKK..............',
+                '.......BKKBDDDDKK...BBBBKBDDKK..............',
+                '.....KKKKKKKKKKKKK.KKKKKKBKKKKKK............',
+                '....KKKKKKKKKKKK...KKKKKKKKKKKKK............'
+            ], 44),
+
+            sniff1: padRows([
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '.....B......................................',
+                '....DBB.....................................',
+                '....DBB.....................................',
+                '.....DBB....................................',
+                '.....DBB....................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '.....BBBBBBB................................',
+                '....BBBBBBBBBB..............................',
+                '...BBBBBBBBBBBBB............................',
+                '...BBBBBBBBBBBBBBBB.........BBBBBB..........',
+                '..BBBBBBBBBBBBBBBBBBBB....KBBBBBBBBKK.......',
+                '..BBBBBBBBBBBBBBBBBBBBBB.KDBBBBBBBBWWK......',
+                '..BBBBBBBBBBBBBBBBBBBBBBKKBDBBBBBBBWWWW.....',
+                '...BBBBBBBBDBBBBBBBBBBBBBKBDBBBBBBBWWKWW....',
+                '...BBBBBBBBDDBBBBBBBBBBBKKBDBBBBBBBWWKKW....',
+                '..BBBBBBBBDDBBBBBBBBBBBKK.KBDDKBBBBWWKWWWW..',
+                '..BBBBBBDDDDDBBBBBBBBBBK..KDDDKBBBBWWWWWWWW.',
+                '.BBBBBB.DDDDDDBBBBBBBBDB...KKKKBBBBWWKWWKWWK',
+                '.BBBBB...DDDDD.BBBBBBBDDB.....BBBBBWWWWWWWKK',
+                'BBBBB.....DDDD.BBBBBBBDDDB.....BBBBWWWKWWWWK',
+                'BBBB......DDDDD.BBBBBBDDDD......BBBWWWWWKWWK',
+                'BBBB.......DDDD.BBBBBBBDDDD......WWWWWKKKK..',
+                'BBBB.......DDDDD.BBBBBBDDDD.......WWWW......',
+                'BBBB........DDDD..BBBBBBDDDK................',
+                'BBBB........DDDDK.BBBBBBDDKK................',
+                'BKKB........DDDDKKBBBBKBDDKK................',
+                'KKBB........DDDDKKBBBBKKBDDK................',
+                'BBBB......KKKKKKKKKKKKKKBKKKKKK.............',
+                'KKKKKKKKKKK...........KKKKKKKKK.............'
+            ], 44),
+
+            sniff2: padRows([
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '.......B....................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DBB...................................',
+                '......DB....................................',
+                '.....BBBBBBB................................',
+                '....BBBBBBBBBB..............................',
+                '...BBBBBBBBBBBBB............................',
+                '...BBBBBBBBBBBBBBBB..........BBBBBB.........',
+                '..BBBBBBBBBBBBBBBBBBBB.....KBBBBBBBBKK......',
+                '..BBBBBBBBBBBBBBBBBBBBBB..KDBBBBBBBBWWK.....',
+                '..BBBBBBBBBBBBBBBBBBBBBBK.KBDBBBBBBBWWWW....',
+                '...BBBBBBBBDBBBBBBBBBBBBBKKBDBBBBBBBWWKWW...',
+                '...BBBBBBBBDDBBBBBBBBBBBKKKBDBBBBBBBWWKKW...',
+                '..BBBBBBBBDDBBBBBBBBBBBKK..KBDDKBBBBWWKWWWW.',
+                '..BBBBBBDDDDDBBBBBBBBBBK...KDDDKBBBBWWWWWWWW',
+                '.BBBBBB.DDDDDDBBBBBBBBDB....KKKKBBBBWWKWWKWK',
+                '.BBBBB...DDDDD.BBBBBBBDDB......BBBBBWWWWWWWK',
+                'BBBBB.....DDDD.BBBBBBBDDDB......BBBBWWWKWWWK',
+                'BBBB......DDDDD.BBBBBBDDDD.......BBBWWWWWKWW',
+                'BBBB.......DDDD.BBBBBBBDDDD.......WWWWKKKKK.',
+                'BBBB.......DDDDD.BBBBBBDDDD........WWWW.....',
+                'BBBB........DDDD..BBBBBBDDDK................',
+                'BBBB........DDDDK.BBBBBBDDKK................',
+                'BKKB........DDDDKKBBBBKBDDKK................',
+                'KKBB........DDDDKKBBBBKKBDDK................',
+                'BBBB......KKKKKKKKKKKKKKBKKKKKK.............',
+                'KKKKKKKKKKK...........KKKKKKKKK.............'
+            ], 44),
+
+            jumpUp: padRows([
+                '............................................',
+                '............................................',
+                '........................KKKK......KKKK......',
+                '.......................KKDDKK....KKKKKK.....',
+                '......................KKBBDKK....KKKKK......',
+                '......................KBBDDK.....KKKK.......',
+                '......................KBBDKK....KKBBBB......',
+                '.......................KKKKK...BBBBBBKK.....',
+                '...........................KKBBBBBBBBWWK....',
+                '..........................KBBBBBBBBBBWWWW...',
+                '.........................KBBBBBBBBBWWKWWKKKK',
+                '.......................BKBBBBBBBBBBWWKKWKKWK',
+                '.....................BBBKBBBBBBBBBBWWKWWKKKK',
+                '...................BBBBBBKKBBBBBBBBWWWWWWKK.',
+                '.................BBBBBBBBBKBBBBBBBBWWKWWWWWW',
+                '...............BBBBBBBBBBBBKKBBBBBBWWWWKWWWW',
+                '..DB.........BBBBBBBBBBBBBBBKKBBBBWWWWKWWWWW',
+                '...DBB.....BBBBBBBBBBBBBBBBBBKKBBWWWWWWWWWW.',
+                '....DBB...BBBBBBBBBBBBBBBBBBBBK..WWKKKKWWW..',
+                '.....DBBBBBBBBBBBBBBBBBBBBBBDDD....KKDD.....',
+                '......BBBBBBBBBBBBBBBBBBBBDDDDD.....DDD.....',
+                '......BBBBBBBBBBBDBBBBBBBDDDDDDD............',
+                '.....BBBBBBBBBBBDDBBBBBBBBBBDDDDD...........',
+                '....BBBBBBBBBBDDDDDBBBBBBBBBBBBDDD..........',
+                '...BBBBBBBBBBDDDDD...BBBBBBBBBBBBKK.........',
+                '..BBBBBBBB.DDDDDD......BBBBBBBBBBKK.........',
+                '.BBBBBBB..DDDDDD.........BBBBBBBBB..........',
+                'BBBBBB...DDDDDD.............................',
+                'BBBBB...DDDDKD..............................',
+                'BKKB...DDDDKK...............................',
+                'KKBB...DDDDKK...............................',
+                'BBBB........................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................'
+            ], 44),
+
+            jumpDown: padRows([
+                '............................................',
+                '....KKBB....................................',
+                '....BKKB..DDDDKK............................',
+                '....BBBBB..DDDDKD...........................',
+                '.....BBBBBB.DDDDDD..........................',
+                '......BBBBBBBDDDDDD.........................',
+                '.DB....BBBBBBBBDDDDD........................',
+                '..DBB...BBBBBBBBBDDDD.......................',
+                '...DBB...BBBBBBBBBBDDD......................',
+                '....DBBBBBBBBBBBBBBBBBB......KKKK...........',
+                '.....BBBBBBBBBBBBBBBBBBBB...KKDDKK..KKKK....',
+                '......BBBBBBBBBBBBBBBBBBBBB.KBBDKK.KKKKKK...',
+                '.......BBBBBBBBBBBBBBBBBBBBKKBBDDK.KKKKK....',
+                '........BBBBBBBBBBBBBBBBBBBKKBBDKK.KKKK.....',
+                '..........BBBBBBBBBBBBBBBBK..KKKK.BBBBBB....',
+                '............BBBBBBBBBBBBBKK.....BBBBBBBBKK..',
+                '..............BBBBBBBBBBKK.....BBBBBBBBBWWK.',
+                '................BBBBBBBKK.....BBBBBBBBBBWWWW',
+                '..................BBBBBDDDD...BBBBBBBBWWKWW.',
+                '....................BBBBDDDDD.BBBBBBBBWWKKW.',
+                '.....................BBBBDDDDDBBBBBBBWWKWWWW',
+                '......................BBBBDDDDBBBBBBBWWWWWWW',
+                '.......................BBBBDDDBBBBBBWWKWWKWK',
+                '........................BBBBDD.BBBBBWWWWWWKK',
+                '.........................BBBBKK.BBBBWWWKWWWK',
+                '..........................BBBKK..WWWWWWKKKK.',
+                '..................................WWWWWW....',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................',
+                '............................................'
+            ], 44),
+
+            catch1: padRows([
+                '............................................',
+                '............................................',
+                '.................KKKKKKKKKK.................',
+                '...............KKBBBBBBBBBBKK...............',
+                '..............KBBBBBBBBBBBBBBK......KKKK....',
+                '...........KKKKBKKKKBBBBKKKKBKKKK..K5555K...',
+                '..........KDDDDKWWWWKBBKWWWWKDDDDK.K55W555K.',
+                '.........KDBBBDKWKKWKBBKWKKWKDBBBDK55K555888',
+                '.........KDBBBDKWKKWKBBKWKKWKDBBBDK.K555588K',
+                '.........KDBBBDKWWWWKBBKWWWWKDBBBDK..K666KK.',
+                '.........KDBBBDBKKKKBBBBKKKKBDBBBDKK667766K.',
+                '..........KDDDDBBWWKKKKKKWWBBDDDDK.K6677766K',
+                '..........KDDDDWWWWKWKKKKWWWWDDDDK.K6677766K',
+                '...........KKKKWWWKWWWWWWKWWWKKKK..K66WW66K.',
+                '..............KWWWWWWWWWWWWWWK......K6WW6K..',
+                '..............KWWKWWWWWWWWKWWK.....KBBBBBBK.',
+                '...............KWWWWKKKKWWWWK.....KBBBBBBBBK',
+                '................KWWKKKKKKWWK......KBBBBBBBBK',
+                '.................KKKDDDDKKK.......KBBBBBBBK.',
+                '..................KKDDDDKK.......KBBBBBBBK..',
+                '.................KKKKKKKKKK.....KBBBBBBBBK..',
+                '................KBBBBBBBBBBK...KBBBBBBBBK...',
+                '...............KBBBBWWWWBBBBKKKBBBBBBBBK....',
+                '..............KBBBBWWWWWWBBBBBBBBBBBBBK.....',
+                '.............KBBBBWWWWWWWWBBBBBBBBBBBK......',
+                '.............KBBBBWWWWWWWWBBBBBBBBBBK.......',
+                '............KBBBBBWWWWWWWWBBBBBBBBBK........',
+                '............KBBBBBWWWWWWWWBBBBBBBBBK........',
+                '............KBBBBBWWWWWWWWBBBBBBBBBK........',
+                '............KBBBBBWWWWWWWWBBBBBBBBBK........',
+                '............KBBBBBBWWWWWWBBBBBBBBBBK........',
+                '............KBBBBBBWWWWWWBBBBBBBBBBK........',
+                '............KBBBBBBBBBBBBBBBBBBBBBBK........',
+                '............KBBBBBBBBBBBBBBBBBBBBBBK........',
+                '.............KKKKKKKKKKKKKKKKKKKKKK.........',
+                '............................................',
+                '............................................',
+                '............................................'
+            ], 44),
+
+            catch2: padRows([
+                '............................................',
+                '............................................',
+                '.................KKKKKKKKKK.................',
+                '...............KKBBBBBBBBBBKK...............',
+                '....KKKK......KBBBBBBBBBBBBBBK......KKKK....',
+                '...K1111K..KKKKBKKKKBBBBKKKKBKKKK..K5555K...',
+                '.K111W11K.KDDDDKWWWWKBBKWWWWKDDDDK.K55W555K.',
+                '444111K11KDBBBDKWKKWKBBKWKKWKDBBBDK55K555888',
+                '.K441111K.KDBBBDKWKKWKBBKWKKWKDBBBDK.K555588K',
+                '.KK222K..KDBBBDKWWWWKBBKWWWWKDBBBDK..K666KK.',
+                '.K223322KKDBBBDBKKKKBBBBKKKKBDBBBDKK667766K.',
+                'K2233322K.KDDDDBBWWKKKKKKWWBBDDDDK.K6677766K',
+                'K2233322K.KDDDDWWWWKWKKKKWWWWDDDDK.K6677766K',
+                '.K22WW22K..KKKKWWWKWWWWWWKWWWKKKK..K66WW66K.',
+                '..K2WW2K......KWWWWWWWWWWWWWWK......K6WW6K..',
+                '.KBBBBBBK.....KWWKWWWWWWWWKWWK.....KBBBBBBK.',
+                'KBBBBBBBBK.....KWWWWKKKKWWWWK.....KBBBBBBBBK',
+                'KBBBBBBBBK......KWWKKKKKKWWK......KBBBBBBBBK',
+                '.KBBBBBBBK.......KKKDDDDKKK.......KBBBBBBBK.',
+                '..KBBBBBBBK.......KKDDDDKK.......KBBBBBBBK..',
+                '..KBBBBBBBBK.....KKKKKKKKKK.....KBBBBBBBBK..',
+                '...KBBBBBBBBK...KBBBBBBBBBBK...KBBBBBBBBK...',
+                '....KBBBBBBBBKKKBBBBWWWWBBBBKKKBBBBBBBBK....',
+                '.....KBBBBBBBBBBBBBWWWWWWBBBBBBBBBBBBBK.....',
+                '......KBBBBBBBBBBBWWWWWWWWBBBBBBBBBBBK......',
+                '.......KBBBBBBBBBBWWWWWWWWBBBBBBBBBBK.......',
+                '........KBBBBBBBBBWWWWWWWWBBBBBBBBBK........',
+                '........KBBBBBBBBBWWWWWWWWBBBBBBBBBK........',
+                '........KBBBBBBBBBWWWWWWWWBBBBBBBBBK........',
+                '........KBBBBBBBBBWWWWWWWWBBBBBBBBBK........',
+                '........KBBBBBBBBBBWWWWWWBBBBBBBBBBK........',
+                '........KBBBBBBBBBBWWWWWWBBBBBBBBBBK........',
+                '........KBBBBBBBBBBBBBBBBBBBBBBBBBBK........',
+                '........KBBBBBBBBBBBBBBBBBBBBBBBBBBK........',
+                '.........KKKKKKKKKKKKKKKKKKKKKKKKKK.........',
+                '............................................',
+                '............................................',
+                '............................................'
+            ], 44),
+
+            laugh1: padRows([
+                '......................................',
+                '......................................',
+                '......................................',
+                '..............KKKKKKKKKK..............',
+                '............KKBBBBBBBBBBKK............',
+                '...........KBBBBBBBBBBBBBBK...........',
+                '........KKKKBKKKKBBBBKKKKBKKKK........',
+                '.......KDDDDKWWWWKBBKWWWWKDDDDK.......',
+                '......KDBBBDKWKKWKBBKWKKWKDBBBDK......',
+                '......KDBBBDBKKKKBBBBKKKKBDBBBDK......',
+                '......KDBBBBDBBWWKKKKWWBBDBBBBDK......',
+                '.......KDDDDDWWWWKWKKWWWWDDDDDK.......',
+                '.......KDDDDDWWWKWWWWKWWWDDDDDK.......',
+                '........KKKKKWWWWWWWWWWWWKKKKK........',
+                '...........KWWKWWWWWWWWKWWK...........',
+                '...........KWWWWKKKKKKWWWWK..KKKK.....',
+                '............KWWKKKKKKKKWWK..KWWWWK....',
+                '.............KKKDDDDDDKKK..KWWKWWK....',
+                '..............KKDDDDDDKK...KBBBBBBK...',
+                '.............KKKKKKKKKKKK..KBBBBBBK...',
+                '............KBBBBBBBBBBBBKKBBBBBBBK...',
+                '...........KBBBBWWWWWWBBBBBBBBBBBBK...',
+                '..........KBBBBWWWWWWWWBBBBBBBBBBK....',
+                '.........KBBBBBWWWWWWWWBBBBBBBBBK.....',
+                '.........KBBBBBWWWWWWWWBBBBBBBBK......',
+                '.........KBBBBBWWWWWWWWBBBBBBBBK......',
+                '.........KBBBBBWWWWWWWWBBBBBBBBK......',
+                '.........KBBBBBWWWWWWWWBBBBBBBBK......',
+                '.........KBBBBBBWWWWWWBBBBBBBBBK......',
+                '.........KBBBBBBWWWWWWBBBBBBBBBK......',
+                '.........KBBBBBBBBBBBBBBBBBBBBBK......',
+                '.........KBBBBBBBBBBBBBBBBBBBBBK......',
+                '..........KKKKKKKKKKKKKKKKKKKKK.......',
+                '......................................',
+                '......................................',
+                '......................................'
+            ], 38),
+
+            laugh2: padRows([
+                '......................................',
+                '..............KKKKKKKKKK..............',
+                '............KKBBBBBBBBBBKK............',
+                '...........KBBBBBBBBBBBBBBK...........',
+                '.......KKKKKBKKKKBBBBKKKKBKKKKK.......',
+                '......KDDDDDKWWWWKBBKWWWWKDDDDDK......',
+                '.....KDBBBBBDKWKKKBBKKKWKDBBBBBDK.....',
+                '.....KDBBBBBDKKKKBBBBKKKKDBBBBBDK.....',
+                '.....KDBBBBBDBBWWKKKKWWBBDBBBBBDK.....',
+                '......KDDDDDDWWWWKWKKWWWWDDDDDDK......',
+                '......KDDDDDDWWWKWWWWKWWWDDDDDDK......',
+                '.......KKKKKKWWWWWWWWWWWWKKKKKK.......',
+                '...........KWWKWWWWKKKKWWK............',
+                '...........KWWWWKKKWWWWWWK............',
+                '............KWWKKKWWKWWKWK............',
+                '.............KKKKKBBBBBBBK............',
+                '.............KKKKKKKKKKKKK............',
+                '............KBBBBBBBBBBBBBK...........',
+                '...........KBBBBWWWWWWBBBBBK..........',
+                '..........KBBBBWWWWWWWWBBBBBK.........',
+                '.........KBBBBBWWWWWWWWBBBBBBK........',
+                '.........KBBBBBWWWWWWWWBBBBBBK........',
+                '.........KBBBBBWWWWWWWWBBBBBBK........',
+                '.........KBBBBBWWWWWWWWBBBBBBK........',
+                '.........KBBBBBWWWWWWWWBBBBBBK........',
+                '.........KBBBBBBWWWWWWBBBBBBBK........',
+                '.........KBBBBBBWWWWWWBBBBBBBK........',
+                '.........KBBBBBBBBBBBBBBBBBBBK........',
+                '.........KBBBBBBBBBBBBBBBBBBBK........',
+                '..........KKKKKKKKKKKKKKKKKKK.........',
+                '......................................',
+                '......................................',
+                '......................................',
+                '......................................',
+                '......................................',
+                '......................................'
+            ], 38)
+        };
+
+        const HOUND_SPRITES = {};
+        Object.keys(HOUND_MATRICES).forEach(k => {
+            if (k !== 'catch1' && k !== 'catch2') {
+                HOUND_SPRITES[k] = compileSprite(HOUND_MATRICES[k], HOUND_PAL, false);
+            }
+        });
+
+        const HOUND_CATCH_CACHE = {};
+        function getHoundCatchSprite(caughtTiers) {
+            const count = caughtTiers.length;
+            const tRight = caughtTiers[0] !== undefined ? caughtTiers[0] : 0;
+            const tLeft = caughtTiers[1] !== undefined ? caughtTiers[1] : tRight;
+            const key = count >= 2 ? `2_${tLeft}_${tRight}` : `1_${tRight}`;
+
+            if (!HOUND_CATCH_CACHE[key]) {
+                const palLeft = BIRD_PALETTES[tLeft] || BIRD_PALETTES[0];
+                const palRight = BIRD_PALETTES[tRight] || BIRD_PALETTES[0];
+                const mergedPal = Object.assign({}, HOUND_PAL, {
+                    '1': palLeft.H,
+                    '2': palLeft.B,
+                    '3': palLeft.V,
+                    '4': palLeft.Y,
+                    '5': palRight.H,
+                    '6': palRight.B,
+                    '7': palRight.V,
+                    '8': palRight.Y
+                });
+                const matrix = count >= 2 ? HOUND_MATRICES.catch2 : HOUND_MATRICES.catch1;
+                HOUND_CATCH_CACHE[key] = compileSprite(matrix, mergedPal, false);
+            }
+            return HOUND_CATCH_CACHE[key];
+        }
+
+        // Pre-render Crisp Pixel-Art Foreground Scenery Layer (Tree + Bushes + Tall Grass)
+        const SCENERY_LAYER = document.createElement('canvas');
+        SCENERY_LAYER.width = 256;
+        SCENERY_LAYER.height = 240;
+        (function buildScenery() {
+            const ctx = SCENERY_LAYER.getContext('2d');
+
+            // 1. Gnarled Pixel Oak Tree on the Left
+            ctx.fillStyle = '#783800';
+            ctx.fillRect(28, 84, 14, 82);
+            ctx.fillRect(24, 148, 22, 18);
+            ctx.fillRect(18, 92, 12, 7);
+            ctx.fillRect(40, 98, 14, 7);
+
+            ctx.fillStyle = '#b85818';
+            ctx.fillRect(30, 88, 3, 74);
+            ctx.fillRect(36, 96, 2, 62);
+            ctx.fillStyle = '#401800';
+            ctx.fillRect(40, 86, 2, 78);
+            ctx.fillRect(34, 110, 2, 48);
+
+            const leafBlobs = [
+                { x: 18, y: 66, w: 26, h: 20 },
+                { x: 34, y: 62, w: 28, h: 22 },
+                { x: 8,  y: 48, w: 28, h: 22 },
+                { x: 26, y: 40, w: 32, h: 24 },
+                { x: 44, y: 48, w: 26, h: 20 },
+                { x: 18, y: 30, w: 28, h: 18 }
+            ];
+            ctx.fillStyle = '#005000';
+            leafBlobs.forEach(b => {
+                ctx.fillRect(b.x - 2, b.y, b.w + 4, b.h);
+                ctx.fillRect(b.x, b.y - 2, b.w, b.h + 4);
+            });
+            ctx.fillStyle = '#00a800';
+            leafBlobs.forEach(b => {
+                ctx.fillRect(b.x, b.y, b.w, b.h - 3);
+            });
+            ctx.fillStyle = '#80d010';
+            leafBlobs.forEach(b => {
+                ctx.fillRect(b.x + 3, b.y + 2, b.w - 8, 5);
+                for (let lx = b.x + 2; lx < b.x + b.w - 4; lx += 6) {
+                    ctx.fillRect(lx, b.y + 7, 3, 3);
+                }
+            });
+
+            // 2. Right-Side Rounded Pixel Bush
+            const bushParts = [
+                { x: 198, y: 146, w: 18, h: 20 },
+                { x: 208, y: 138, w: 20, h: 26 },
+                { x: 220, y: 148, w: 16, h: 18 }
+            ];
+            ctx.fillStyle = '#005000';
+            bushParts.forEach(b => ctx.fillRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2));
+            ctx.fillStyle = '#00a800';
+            bushParts.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h - 2));
+            ctx.fillStyle = '#80d010';
+            bushParts.forEach(b => {
+                ctx.fillRect(b.x + 3, b.y + 2, b.w - 6, 4);
+                ctx.fillRect(b.x + 5, b.y + 7, 3, 2);
+            });
+
+            // 3. Layered Tall Grass Horizon
+            ctx.fillStyle = '#005000';
+            ctx.fillRect(0, 164, 256, 28);
+            ctx.fillStyle = '#00a800';
+            ctx.fillRect(0, 166, 256, 18);
+            ctx.fillStyle = '#80d010';
+            ctx.fillRect(0, 168, 256, 10);
+
+            for (let gx = 0; gx < 256; gx += 4) {
+                const bladeH = 10 + ((gx * 7) % 7);
+                const lean = (gx % 8 === 0) ? 1 : -1;
+                ctx.fillStyle = '#005000';
+                ctx.fillRect(gx + 1, 166 - bladeH + 2, 2, bladeH);
+                ctx.fillStyle = '#00a800';
+                ctx.fillRect(gx, 166 - bladeH + 1, 2, bladeH);
+                ctx.fillStyle = '#80d010';
+                ctx.fillRect(gx + lean, 166 - bladeH, 2, Math.floor(bladeH * 0.65));
+            }
+
+            // 4. Foreground Rich Soil & Pebble Strip
+            ctx.fillStyle = '#984800';
+            ctx.fillRect(0, 178, 256, 14);
+            ctx.fillStyle = '#c87028';
+            for (let sx = 2; sx < 256; sx += 9) {
+                ctx.fillRect(sx, 180 + (sx % 3), 5, 2);
+                ctx.fillRect((sx + 4) % 254, 185 + (sx % 2), 3, 2);
+            }
+            ctx.fillStyle = '#502000';
+            ctx.fillRect(0, 191, 256, 1);
+        })();
+
+        // ------------------------------------------------------------------------
+        // 3. GAME CONSTANTS, STATE & ENTITIES
+        // ------------------------------------------------------------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        const screenWrap = document.getElementById('screenWrap');
+        const scanlineOverlay = document.getElementById('scanlineOverlay');
+
+        const W = 256;
+        const H = 240;
+        const GRASS_HORIZON_Y = 162;
+
+        const STATES = {
+            TITLE: 'TITLE',
+            ROUND_INTRO: 'ROUND_INTRO',
+            WAVE_ACTIVE: 'WAVE_ACTIVE',
+            WAVE_RESOLVE: 'WAVE_RESOLVE',
+            ROUND_EVAL: 'ROUND_EVAL',
+            GAME_OVER: 'GAME_OVER'
+        };
+
+        let highScore = 12000;
+        try {
+            const saved = localStorage.getItem('wildhunt_8bit_top');
+            if (saved) highScore = Math.max(highScore, parseInt(saved, 10) || 12000);
+        } catch (e) {}
+
+        const game = {
+            state: STATES.TITLE,
+            mode: 1, // 1 = GAME A (1 Duck), 2 = GAME B (2 Ducks)
+            titleSelection: 1,
+            round: 1,
+            score: 0,
+            shotsLeft: 3,
+            zapperFlashMode: 'NES', // 'NES' | 'SOFT' | 'OFF'
+            crtEnabled: true,
+            zapperFlashFrame: 0,
+            softFlashAlpha: 0,
+
+            duckStatuses: new Array(10).fill(0),
+            ducksSpawnedInRound: 0,
+            waveTimer: 0,
+            maxWaveTime: 6.2,
+            flyAwayTriggered: false,
+            outOfAmmoTimer: 0,
+
+            birds: [],
+            popups: [],
+
+            hound: {
+                x: 20,
+                y: 166,
+                vy: 0,
+                frame: 'walk1',
+                layer: 'front',
+                visible: false,
+                timer: 0,
+                phase: 0,
+                caughtCount: 0,
+                caughtTiers: []
+            },
+
+            demoBird: {
+                x: 30,
+                y: 58,
+                vx: 58,
+                vy: -18,
+                animTimer: 0,
+                frameIdx: 0
+            },
+
+            // Shared pointer crosshair coordinates in 256x240 space (Mouse, Touch, or Finger-Gun)
+            pointer: {
+                x: 128,
+                y: 96,
+                inside: false,
+                source: 'mouse', // 'mouse' | 'hand'
+                cocked: false,   // True when finger-gun thumb hammer is raised & armed
+                bangFlash: 0     // Countdown timer for gold/white shot ring burst
+            },
+
+            stateTimer: 0,
+            evalTallyIndex: 0,
+            evalTallyTimer: 0,
+            evalClearPlayed: false,
+            perfectBonusAwarded: false,
+            globalTick: 0
+        };
+
+        function getPassQuota(round) {
+            if (round <= 5) return 6;
+            if (round <= 10) return 7;
+            if (round <= 14) return 8;
+            if (round <= 19) return 9;
+            return 10;
+        }
+
+        function getBirdPoints(tier, round) {
+            const bracket = round <= 5 ? 0 : (round <= 10 ? 1 : 2);
+            const table = [
+                [500, 800, 1000],
+                [1000, 1500, 2000],
+                [1500, 2400, 3000]
+            ];
+            return table[tier][bracket];
+        }
+
+        function saveHighScore() {
+            if (game.score > highScore) {
+                highScore = game.score;
+                try {
+                    localStorage.setItem('wildhunt_8bit_top', String(highScore));
+                } catch (e) {}
+            }
+        }
+
+        // ------------------------------------------------------------------------
+        // 4. GAME FLOW & WAVE SPAWNING LOGIC
+        // ------------------------------------------------------------------------
+        function goToTitle() {
+            sfx.stopAllMusic();
+            game.state = STATES.TITLE;
+            game.zapperFlashFrame = 0;
+            game.softFlashAlpha = 0;
+            game.flyAwayTriggered = false;
+            game.birds = [];
+            game.popups = [];
+            game.hound.visible = false;
+        }
+
+        function startGame(selectedMode) {
+            sfx.init();
+            game.mode = selectedMode;
+            game.titleSelection = selectedMode;
+            game.round = 1;
+            game.score = 0;
+            startRoundIntro();
+        }
+
+        function startRoundIntro() {
+            game.state = STATES.ROUND_INTRO;
+            game.stateTimer = 0;
+            game.duckStatuses.fill(0);
+            game.ducksSpawnedInRound = 0;
+            game.shotsLeft = 3;
+            game.flyAwayTriggered = false;
+            game.birds = [];
+            game.popups = [];
+
+            game.hound.visible = true;
+            game.hound.layer = 'front';
+            game.hound.x = 18;
+            game.hound.y = 166;
+            game.hound.vy = 0;
+            game.hound.phase = 0;
+            game.hound.timer = 0;
+            game.hound.frame = 'walk1';
+
+            sfx.playRoundIntroJingle();
+        }
+
+        function spawnWave() {
+            if (game.ducksSpawnedInRound >= 10) {
+                startRoundEvaluation();
+                return;
+            }
+
+            game.state = STATES.WAVE_ACTIVE;
+            game.shotsLeft = 3;
+            game.waveTimer = 0;
+            game.outOfAmmoTimer = 0;
+            game.flyAwayTriggered = false;
+            game.maxWaveTime = Math.max(4.0, 6.4 - (game.round - 1) * 0.18);
+            game.birds = [];
+            game.hound.visible = false;
+
+            const count = Math.min(game.mode, 10 - game.ducksSpawnedInRound);
+
+            for (let i = 0; i < count; i++) {
+                const slotIndex = game.ducksSpawnedInRound;
+                game.duckStatuses[slotIndex] = 1;
+                game.ducksSpawnedInRound++;
+
+                const roll = Math.random();
+                let tier = 0;
+                if (roll > 0.76 - Math.min(0.25, game.round * 0.02)) tier = 2;
+                else if (roll > 0.42 - Math.min(0.15, game.round * 0.015)) tier = 1;
+
+                const speedScale = 1 + Math.min(1.35, (game.round - 1) * 0.09);
+                const baseSpeed = (tier === 0 ? 74 : tier === 1 ? 96 : 118) * speedScale;
+
+                const spawnX = 36 + Math.random() * (W - 72);
+                const angle = -Math.PI * (0.20 + Math.random() * 0.60);
+                let vx = Math.cos(angle) * baseSpeed;
+                if (Math.abs(vx) < 32) vx = (vx >= 0 ? 1 : -1) * 38;
+                const vy = -Math.abs(Math.sin(angle) * baseSpeed) - 18;
+
+                game.birds.push({
+                    slotIndex,
+                    tier,
+                    points: getBirdPoints(tier, game.round),
+                    x: spawnX,
+                    y: GRASS_HORIZON_Y + 4,
+                    vx,
+                    vy,
+                    baseSpeed,
+                    state: 'FLYING',
+                    stateTimer: 0,
+                    dirTimer: 0.55 + Math.random() * 0.75,
+                    animTimer: 0,
+                    animFrame: 0,
+                    flapSoundTimer: 0.08,
+                    quackTimer: 0.35 + Math.random() * 0.7
+                });
+            }
+        }
+
+        function triggerFlyAway() {
+            if (game.flyAwayTriggered) return;
+            game.flyAwayTriggered = true;
+            game.birds.forEach(b => {
+                if (b.state === 'FLYING') {
+                    b.vy = -Math.max(115, b.baseSpeed * 1.25);
+                    b.vx = (b.vx >= 0 ? 1 : -1) * 32;
+                }
+            });
+        }
+
+        function startWaveResolve() {
+            game.state = STATES.WAVE_RESOLVE;
+            game.stateTimer = 0;
+            game.flyAwayTriggered = false;
+
+            const landedBirds = game.birds.filter(b => b.state === 'LANDED');
+            const caughtCount = landedBirds.length;
+
+            game.birds.forEach(b => {
+                if (b.state === 'ESCAPED') {
+                    game.duckStatuses[b.slotIndex] = 3;
+                }
+            });
+
+            game.hound.visible = true;
+            game.hound.layer = 'behind';
+            game.hound.caughtCount = caughtCount;
+            game.hound.caughtTiers = landedBirds.map(b => b.tier);
+            game.hound.timer = 0;
+            game.hound.phase = 0;
+            game.hound.y = GRASS_HORIZON_Y + 22;
+
+            if (caughtCount > 0) {
+                const avgX = landedBirds.reduce((acc, b) => acc + b.x, 0) / caughtCount;
+                game.hound.x = Math.max(46, Math.min(W - 46, avgX));
+                game.hound.frame = caughtCount >= 2 ? 'catch2' : 'catch1';
+                sfx.playCatchFanfare();
+            } else {
+                game.hound.x = W / 2;
+                game.hound.frame = 'laugh1';
+                sfx.playDogLaugh();
+            }
+        }
+
+        function startRoundEvaluation() {
+            game.state = STATES.ROUND_EVAL;
+            game.stateTimer = 0;
+            game.evalTallyIndex = 0;
+            game.evalTallyTimer = 0;
+            game.evalClearPlayed = false;
+            game.perfectBonusAwarded = false;
+            game.hound.visible = false;
+            game.birds = [];
+
+            const hits = game.duckStatuses.filter(s => s === 2).length;
+            for (let i = 0; i < 10; i++) {
+                game.duckStatuses[i] = i < hits ? 2 : 3;
+            }
+        }
+
+        function startGameOver() {
+            game.state = STATES.GAME_OVER;
+            game.stateTimer = 0;
+            saveHighScore();
+            sfx.playGameOver();
+
+            game.hound.visible = true;
+            game.hound.layer = 'behind';
+            game.hound.x = W / 2;
+            game.hound.y = GRASS_HORIZON_Y + 22;
+            game.hound.frame = 'laugh1';
+        }
+
+        // ------------------------------------------------------------------------
+        // 5. ZAPPER SHOOTING & SHARED AIM/MENU INTERACTION
+        // ------------------------------------------------------------------------
+        function getCanvasCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = W / rect.width;
+            const scaleY = H / rect.height;
+            return {
+                x: Math.max(0, Math.min(W, (clientX - rect.left) * scaleX)),
+                y: Math.max(0, Math.min(H, (clientY - rect.top) * scaleY))
+            };
+        }
+
+        // Shared hover logic used by BOTH Mouse/Touch and Webcam Finger-Gun
+        function updateAimPosition(px, py, source = 'mouse') {
+            game.pointer.x = Math.max(0, Math.min(W, px));
+            game.pointer.y = Math.max(0, Math.min(H, py));
+            game.pointer.inside = true;
+            game.pointer.source = source;
+
+            if (game.state === STATES.TITLE) {
+                if (py >= 112 && py <= 136 && game.titleSelection !== 1) {
+                    game.titleSelection = 1;
+                    sfx.playBlip();
+                } else if (py >= 138 && py <= 164 && game.titleSelection !== 2) {
+                    game.titleSelection = 2;
+                    sfx.playBlip();
+                }
+            }
+        }
+
+        function handleFireAt(px, py, isHandGun = false) {
+            sfx.init();
+            game.pointer.x = px;
+            game.pointer.y = py;
+            if (isHandGun) {
+                game.pointer.bangFlash = 0.18;
+            }
+
+            // Title screen selection (works with Mouse, Touch, OR Finger-Gun shot!)
+            if (game.state === STATES.TITLE) {
+                if (py >= 112 && py <= 136 && px >= 56 && px <= 224) {
+                    sfx.playBlip();
+                    startGame(1);
+                } else if (py >= 138 && py <= 164 && px >= 56 && px <= 224) {
+                    sfx.playBlip();
+                    startGame(2);
+                } else {
+                    sfx.playBlip();
+                    startGame(game.titleSelection);
+                }
+                return;
+            }
+
+            // Skip button on Round Intro (top-right SKIP >> badge, or shoot anywhere with finger gun after 0.65s)
+            if (game.state === STATES.ROUND_INTRO) {
+                if (game.stateTimer > 0.35 && ((px > 180 && py < 32) || (isHandGun && game.stateTimer > 0.75 && py < 45 && px > 165))) {
+                    sfx.stopAllMusic();
+                    spawnWave();
+                }
+                return;
+            }
+
+            // Game Over return to Title
+            if (game.state === STATES.GAME_OVER && game.stateTimer > 1.2) {
+                sfx.playBlip();
+                goToTitle();
+                return;
+            }
+
+            // Active Hunting Wave Zapper Shot!
+            if (game.state === STATES.WAVE_ACTIVE) {
+                if (game.shotsLeft <= 0) return;
+
+                const shootable = game.birds.filter(b => b.state === 'FLYING');
+                if (shootable.length === 0) return;
+
+                game.shotsLeft--;
+                sfx.playZapperShot();
+
+                if (game.zapperFlashMode === 'NES') {
+                    game.zapperFlashFrame = 3;
+                } else if (game.zapperFlashMode === 'SOFT') {
+                    game.softFlashAlpha = 0.55;
+                }
+
+                // Generous NES Zapper sensor window (slightly extra forgiving +3px when using webcam finger-gun)
+                const hitHalfW = isHandGun ? 20 : 17;
+                const hitHalfH = isHandGun ? 19 : 16;
+
+                let hitBird = null;
+                let bestDist = Infinity;
+                for (const b of shootable) {
+                    const dx = Math.abs(px - b.x);
+                    const dy = Math.abs(py - b.y);
+                    if (dx <= hitHalfW && dy <= hitHalfH) {
+                        const d2 = dx * dx + dy * dy;
+                        if (d2 < bestDist) {
+                            bestDist = d2;
+                            hitBird = b;
+                        }
+                    }
+                }
+
+                if (hitBird) {
+                    hitBird.state = 'SHOT_STUN';
+                    hitBird.stateTimer = 0;
+                    game.duckStatuses[hitBird.slotIndex] = 2;
+                    game.score += hitBird.points;
+                    saveHighScore();
+
+                    game.popups.push({
+                        text: String(hitBird.points),
+                        x: Math.max(18, Math.min(W - 18, hitBird.x)),
+                        y: Math.max(20, hitBird.y - 6),
+                        timer: 0.95
+                    });
+
+                    setTimeout(() => sfx.playBirdHit(), 45);
+                }
+            }
+        }
+
+        // Pointer Events (Mouse + Touch remain 100% active at all times)
+        screenWrap.addEventListener('pointermove', (e) => {
+            const pt = getCanvasCoords(e.clientX, e.clientY);
+            game.pointer.cocked = false;
+            updateAimPosition(pt.x, pt.y, 'mouse');
+        });
+
+        screenWrap.addEventListener('pointerleave', () => {
+            if (game.pointer.source === 'mouse') {
+                game.pointer.inside = false;
+            }
+        });
+
+        screenWrap.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const pt = getCanvasCoords(e.clientX, e.clientY);
+            game.pointer.source = 'mouse';
+            game.pointer.inside = true;
+            handleFireAt(pt.x, pt.y, false);
+        });
+
+        // Keyboard Accessibility
+        window.addEventListener('keydown', (e) => {
+            if (game.state === STATES.TITLE) {
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    game.titleSelection = game.titleSelection === 1 ? 2 : 1;
+                    sfx.playBlip();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    sfx.playBlip();
+                    startGame(game.titleSelection);
+                }
+            } else if (game.state === STATES.ROUND_INTRO && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                sfx.stopAllMusic();
+                spawnWave();
+            } else if (game.state === STATES.GAME_OVER && game.stateTimer > 1.0 && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                goToTitle();
+            }
+        });
+
+        // External Arcade Cabinet Buttons
+        document.getElementById('btnGameA').addEventListener('click', () => {
+            sfx.playBlip();
+            startGame(1);
+        });
+        document.getElementById('btnGameB').addEventListener('click', () => {
+            sfx.playBlip();
+            startGame(2);
+        });
+        document.getElementById('btnTitle').addEventListener('click', () => {
+            sfx.playBlip();
+            goToTitle();
+            sfx.playTitleFanfare();
+        });
+
+        const btnSound = document.getElementById('btnSound');
+        const soundIcon = document.getElementById('soundIcon');
+        btnSound.addEventListener('click', () => {
+            sfx.init();
+            sfx.setMuted(!sfx.muted);
+            soundIcon.textContent = sfx.muted ? 'SFX: OFF' : 'SFX: ON';
+            btnSound.classList.toggle('active-toggle', !sfx.muted);
+            if (!sfx.muted) sfx.playBlip();
+        });
+
+        const btnFlash = document.getElementById('btnFlash');
+        const flashIcon = document.getElementById('flashIcon');
+        btnFlash.addEventListener('click', () => {
+            const order = ['NES', 'SOFT', 'OFF'];
+            const nextIdx = (order.indexOf(game.zapperFlashMode) + 1) % order.length;
+            game.zapperFlashMode = order[nextIdx];
+            flashIcon.textContent = `ZAP FLASH: ${game.zapperFlashMode}`;
+            btnFlash.classList.toggle('active-toggle', game.zapperFlashMode !== 'OFF');
+            sfx.playBlip();
+        });
+
+        const btnCrt = document.getElementById('btnCrt');
+        const crtIcon = document.getElementById('crtIcon');
+        btnCrt.addEventListener('click', () => {
+            game.crtEnabled = !game.crtEnabled;
+            crtIcon.textContent = game.crtEnabled ? 'CRT: ON' : 'CRT: OFF';
+            btnCrt.classList.toggle('active-toggle', game.crtEnabled);
+            scanlineOverlay.classList.toggle('off', !game.crtEnabled);
+            sfx.playBlip();
+        });
+
+        // ------------------------------------------------------------------------
+        // 7. UPDATE SIMULATION LOOP
+        // ------------------------------------------------------------------------
+        function update(dt) {
+            game.globalTick += dt;
+
+            if (game.softFlashAlpha > 0) {
+                game.softFlashAlpha = Math.max(0, game.softFlashAlpha - dt * 4.5);
+            }
+            if (game.pointer.bangFlash > 0) {
+                game.pointer.bangFlash = Math.max(0, game.pointer.bangFlash - dt);
+            }
+
+            for (let i = game.popups.length - 1; i >= 0; i--) {
+                game.popups[i].timer -= dt;
+                if (game.popups[i].timer <= 0) {
+                    game.popups.splice(i, 1);
+                }
+            }
+
+            switch (game.state) {
+                case STATES.TITLE:
+                    updateTitle(dt);
+                    break;
+                case STATES.ROUND_INTRO:
+                    updateRoundIntro(dt);
+                    break;
+                case STATES.WAVE_ACTIVE:
+                    updateWaveActive(dt);
+                    break;
+                case STATES.WAVE_RESOLVE:
+                    updateWaveResolve(dt);
+                    break;
+                case STATES.ROUND_EVAL:
+                    updateRoundEval(dt);
+                    break;
+                case STATES.GAME_OVER:
+                    updateGameOver(dt);
+                    break;
+            }
+        }
+
+        function updateTitle(dt) {
+            const db = game.demoBird;
+            db.x += db.vx * dt;
+            db.y += db.vy * dt;
+            if (db.x > W - 18 || db.x < 18) db.vx *= -1;
+            if (db.y < 24 || db.y > 74) db.vy *= -1;
+            db.animTimer += dt;
+            if (db.animTimer >= 0.09) {
+                db.animTimer = 0;
+                db.frameIdx = (db.frameIdx + 1) % 4;
+            }
+        }
+
+        function updateRoundIntro(dt) {
+            game.stateTimer += dt;
+            const h = game.hound;
+            h.timer += dt;
+
+            if (h.phase === 0) {
+                h.x += 34 * dt;
+                h.frame = Math.floor(h.timer * 7) % 2 === 0 ? 'walk1' : 'walk2';
+                if (h.x >= 64) {
+                    h.phase = 1;
+                    h.timer = 0;
+                    sfx.playSniff();
+                }
+            } else if (h.phase === 1) {
+                h.frame = Math.floor(h.timer * 8) % 2 === 0 ? 'sniff1' : 'sniff2';
+                if (h.timer >= 0.55) {
+                    h.phase = 2;
+                    h.timer = 0;
+                }
+            } else if (h.phase === 2) {
+                h.x += 34 * dt;
+                h.frame = Math.floor(h.timer * 7) % 2 === 0 ? 'walk1' : 'walk2';
+                if (h.x >= 104) {
+                    h.phase = 3;
+                    h.timer = 0;
+                    sfx.playSniff();
+                }
+            } else if (h.phase === 3) {
+                h.frame = Math.floor(h.timer * 8) % 2 === 0 ? 'sniff1' : 'sniff2';
+                if (h.timer >= 0.55) {
+                    h.phase = 4;
+                    h.timer = 0;
+                    h.frame = 'alert';
+                    sfx.playBark();
+                }
+            } else if (h.phase === 4) {
+                h.frame = 'alert';
+                if (h.timer >= 0.62) {
+                    h.phase = 5;
+                    h.timer = 0;
+                    h.vy = -182;
+                    h.frame = 'jumpUp';
+                }
+            } else if (h.phase === 5) {
+                h.x += 30 * dt;
+                h.y += h.vy * dt;
+                h.vy += 400 * dt;
+                if (h.vy > 0) {
+                    h.layer = 'behind';
+                    h.frame = 'jumpDown';
+                }
+                if (h.y >= GRASS_HORIZON_Y + 22 && h.vy > 0) {
+                    h.visible = false;
+                    spawnWave();
+                }
+            }
+        }
+
+        function updateWaveActive(dt) {
+            game.waveTimer += dt;
+
+            const anyFlying = game.birds.some(b => b.state === 'FLYING');
+            if (anyFlying && game.waveTimer >= game.maxWaveTime && !game.flyAwayTriggered) {
+                triggerFlyAway();
+            }
+
+            if (anyFlying && game.shotsLeft <= 0 && !game.flyAwayTriggered) {
+                game.outOfAmmoTimer += dt;
+                if (game.outOfAmmoTimer >= 0.28) {
+                    triggerFlyAway();
+                }
+            }
+
+            for (const b of game.birds) {
+                if (b.state === 'FLYING') {
+                    b.x += b.vx * dt;
+                    b.y += b.vy * dt;
+
+                    b.animTimer += dt;
+                    if (b.animTimer >= 0.075) {
+                        b.animTimer = 0;
+                        b.animFrame = (b.animFrame + 1) % 4;
+                    }
+
+                    b.flapSoundTimer -= dt;
+                    if (b.flapSoundTimer <= 0) {
+                        b.flapSoundTimer = 0.14;
+                        sfx.playFlap();
+                    }
+
+                    b.quackTimer -= dt;
+                    if (b.quackTimer <= 0 && !game.flyAwayTriggered) {
+                        b.quackTimer = 0.85 + Math.random() * 0.85;
+                        sfx.playQuack(1 + b.tier * 0.12);
+                    }
+
+                    if (game.flyAwayTriggered) {
+                        if (b.y < -18) {
+                            b.state = 'ESCAPED';
+                        }
+                    } else {
+                        if (b.x < 14) {
+                            b.x = 14;
+                            b.vx = Math.abs(b.vx);
+                        } else if (b.x > W - 14) {
+                            b.x = W - 14;
+                            b.vx = -Math.abs(b.vx);
+                        }
+
+                        if (b.y < 16) {
+                            b.y = 16;
+                            b.vy = Math.abs(b.vy) * 0.85 + 15;
+                        } else if (b.y > GRASS_HORIZON_Y - 12) {
+                            b.y = GRASS_HORIZON_Y - 12;
+                            b.vy = -Math.abs(b.vy) - 12;
+                        }
+
+                        b.dirTimer -= dt;
+                        if (b.dirTimer <= 0) {
+                            b.dirTimer = 0.55 + Math.random() * 0.85;
+                            const angle = (Math.random() * Math.PI * 2);
+                            let nvx = Math.cos(angle) * b.baseSpeed;
+                            let nvy = Math.sin(angle) * b.baseSpeed * 0.78;
+                            if (Math.abs(nvx) < 35) nvx = (nvx >= 0 ? 1 : -1) * 42;
+                            if (b.y > 120 && nvy > 0) nvy = -Math.abs(nvy);
+                            b.vx = nvx;
+                            b.vy = nvy;
+                        }
+                    }
+                } else if (b.state === 'SHOT_STUN') {
+                    b.stateTimer += dt;
+                    if (b.stateTimer >= 0.42) {
+                        b.state = 'FALLING';
+                        b.stateTimer = 0;
+                        const fallDist = Math.max(20, (GRASS_HORIZON_Y + 8) - b.y);
+                        const fallSpeed = 135;
+                        sfx.playFallingWhistle(fallDist / fallSpeed);
+                    }
+                } else if (b.state === 'FALLING') {
+                    b.y += 135 * dt;
+                    b.animTimer += dt;
+                    if (b.animTimer >= 0.06) {
+                        b.animTimer = 0;
+                        b.animFrame = (b.animFrame + 1) % 2;
+                    }
+                    if (b.y >= GRASS_HORIZON_Y + 8) {
+                        b.state = 'LANDED';
+                        sfx.playGroundThud();
+                    }
+                }
+            }
+
+            const allDone = game.birds.every(b => b.state === 'LANDED' || b.state === 'ESCAPED');
+            if (allDone) {
+                startWaveResolve();
+            }
+        }
+
+        function updateWaveResolve(dt) {
+            const h = game.hound;
+            h.timer += dt;
+
+            const popTargetY = GRASS_HORIZON_Y - 17;
+
+            if (h.phase === 0) {
+                h.y -= 92 * dt;
+                if (h.caughtCount === 0) {
+                    h.frame = Math.floor(h.timer * 10) % 2 === 0 ? 'laugh1' : 'laugh2';
+                }
+                if (h.y <= popTargetY) {
+                    h.y = popTargetY;
+                    h.phase = 1;
+                    h.timer = 0;
+                }
+            } else if (h.phase === 1) {
+                const holdDuration = h.caughtCount > 0 ? 0.85 : 0.98;
+                if (h.caughtCount === 0) {
+                    h.frame = Math.floor(h.timer * 11) % 2 === 0 ? 'laugh1' : 'laugh2';
+                }
+                if (h.timer >= holdDuration) {
+                    h.phase = 2;
+                    h.timer = 0;
+                }
+            } else if (h.phase === 2) {
+                h.y += 96 * dt;
+                if (h.caughtCount === 0) {
+                    h.frame = Math.floor(h.timer * 10) % 2 === 0 ? 'laugh1' : 'laugh2';
+                }
+                if (h.y >= GRASS_HORIZON_Y + 22) {
+                    h.visible = false;
+                    spawnWave();
+                }
+            }
+        }
+
+        function updateRoundEval(dt) {
+            game.stateTimer += dt;
+            const hits = game.duckStatuses.filter(s => s === 2).length;
+            const quota = getPassQuota(game.round);
+
+            if (game.evalTallyIndex < hits) {
+                game.evalTallyTimer += dt;
+                if (game.evalTallyTimer >= 0.085) {
+                    game.evalTallyTimer = 0;
+                    sfx.playTallyBeep(game.evalTallyIndex);
+                    game.evalTallyIndex++;
+                }
+                return;
+            }
+
+            if (hits < quota) {
+                if (game.stateTimer >= hits * 0.085 + 0.65) {
+                    startGameOver();
+                }
+                return;
+            }
+
+            if (!game.evalClearPlayed) {
+                game.evalClearPlayed = true;
+                sfx.playRoundClear();
+            }
+
+            const postTallyElapsed = game.stateTimer - hits * 0.085;
+            if (hits === 10 && !game.perfectBonusAwarded && postTallyElapsed >= 1.25) {
+                game.perfectBonusAwarded = true;
+                game.score += 10000;
+                saveHighScore();
+                sfx.playPerfectFanfare();
+            }
+
+            const waitTime = hits === 10 ? 3.1 : 1.75;
+            if (postTallyElapsed >= waitTime) {
+                game.round = Math.min(99, game.round + 1);
+                startRoundIntro();
+            }
+        }
+
+        function updateGameOver(dt) {
+            game.stateTimer += dt;
+            const h = game.hound;
+            const popTargetY = GRASS_HORIZON_Y - 16;
+            if (h.y > popTargetY) {
+                h.y = Math.max(popTargetY, h.y - 68 * dt);
+            }
+            h.frame = Math.floor(game.stateTimer * 9) % 2 === 0 ? 'laugh1' : 'laugh2';
+        }
+
+        // ------------------------------------------------------------------------
+        // 8. NES PIXEL-PERFECT RENDERING PIPELINE (256x240)
+        // ------------------------------------------------------------------------
+        function drawPixelBox(x, y, w, h, bg = '#000000', border = '#80d010') {
+            ctx.fillStyle = bg;
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        }
+
+        function drawPixelText(str, x, y, color = '#ffffff', size = 8, align = 'left') {
+            ctx.fillStyle = color;
+            ctx.font = `${size}px "Press Start 2P", monospace`;
+            ctx.textAlign = align;
+            ctx.textBaseline = 'top';
+            ctx.fillText(str, Math.round(x), Math.round(y));
+        }
+
+        function drawCloud(x, y, w) {
+            ctx.fillStyle = '#fcfcfc';
+            ctx.fillRect(x + 4, y, w - 8, 10);
+            ctx.fillRect(x, y + 3, w, 6);
+            ctx.fillStyle = '#d8f0ff';
+            ctx.fillRect(x + 2, y + 8, w - 4, 2);
+        }
+
+        function drawBirdEntity(b) {
+            const set = BIRD_SPRITES[b.tier];
+            let sprite = null;
+
+            if (b.state === 'SHOT_STUN') {
+                sprite = set.shot;
+            } else if (b.state === 'FALLING') {
+                sprite = b.animFrame % 2 === 0 ? set.fallA : set.fallB;
+            } else if (b.state === 'FLYING') {
+                const dir = b.vx >= 0 ? set.right : set.left;
+                const isSteepUp = Math.abs(b.vy) > Math.abs(b.vx) * 0.72 && b.vy < 0;
+                if (isSteepUp) {
+                    sprite = dir.diag[b.animFrame % 2];
+                } else {
+                    sprite = dir.horiz[b.animFrame % 4];
+                }
+            }
+
+            if (sprite) {
+                ctx.drawImage(sprite, Math.round(b.x - sprite.width / 2), Math.round(b.y - sprite.height / 2));
+            }
+        }
+
+        function drawHoundEntity() {
+            const h = game.hound;
+            if (!h.visible) return;
+
+            let spr = null;
+            if (h.frame === 'catch1' || h.frame === 'catch2') {
+                spr = getHoundCatchSprite(h.caughtTiers);
+            } else {
+                spr = HOUND_SPRITES[h.frame];
+            }
+            if (!spr) return;
+            ctx.drawImage(spr, Math.round(h.x - spr.width / 2), Math.round(h.y - spr.height / 2));
+        }
+
+        function drawHud() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 192, W, 48);
+
+            // 1. Round Badge R=X
+            drawPixelBox(16, 181, 44, 12, '#000000', '#00a800');
+            drawPixelText(`R=${game.round}`, 20, 184, '#80d010', 7, 'left');
+
+            // 2. SHOT Box
+            drawPixelBox(16, 196, 44, 30, '#000000', '#80d010');
+            for (let s = 0; s < game.shotsLeft; s++) {
+                const bx = 22 + s * 11;
+                const by = 200;
+                ctx.fillStyle = '#f8b800';
+                ctx.fillRect(bx, by, 6, 3);
+                ctx.fillStyle = '#3cbcfc';
+                ctx.fillRect(bx, by + 3, 6, 7);
+                ctx.fillStyle = '#fcfcfc';
+                ctx.fillRect(bx + 1, by + 4, 1, 5);
+            }
+
+            const blinkShot = game.state === STATES.WAVE_ACTIVE && game.shotsLeft <= 1 && (Math.floor(game.globalTick * 8) % 2 === 0);
+            if (!blinkShot) {
+                drawPixelText('SHOT', 38, 215, '#3cbcfc', 7, 'center');
+            }
+
+            // 3. HIT Panel
+            drawPixelBox(66, 196, 112, 30, '#000000', '#80d010');
+            drawPixelText('HIT', 71, 201, '#80d010', 7, 'left');
+
+            for (let i = 0; i < 10; i++) {
+                const ix = 98 + i * 7.5;
+                const iy = 201;
+                const st = game.duckStatuses[i];
+
+                let iconColor = '#fcfcfc';
+                if (st === 2) {
+                    if (game.state === STATES.ROUND_EVAL && i >= game.evalTallyIndex) {
+                        iconColor = '#fca044';
+                    } else if (game.state === STATES.ROUND_EVAL && game.evalClearPlayed && (Math.floor(game.globalTick * 10) % 2 === 0)) {
+                        iconColor = '#fcfcfc';
+                    } else {
+                        iconColor = '#e40058';
+                    }
+                } else if (st === 1) {
+                    iconColor = (Math.floor(game.globalTick * 10) % 2 === 0) ? '#fcfcfc' : '#000000';
+                }
+
+                ctx.fillStyle = iconColor;
+                ctx.fillRect(Math.round(ix + 2), iy, 2, 2);
+                ctx.fillRect(Math.round(ix + 4), iy + 1, 1, 1);
+                ctx.fillRect(Math.round(ix), iy + 2, 4, 2);
+                ctx.fillRect(Math.round(ix + 1), iy + 4, 2, 1);
+            }
+
+            const quota = getPassQuota(game.round);
+            const blinkQuota = game.state === STATES.WAVE_ACTIVE && (Math.floor(game.globalTick * 5) % 2 === 0);
+            for (let q = 0; q < quota; q++) {
+                const qx = Math.round(98 + q * 7.5);
+                ctx.fillStyle = blinkQuota ? '#80e8ff' : '#3cbcfc';
+                ctx.fillRect(qx, 214, 5, 4);
+            }
+
+            // 4. SCORE Panel
+            drawPixelBox(184, 196, 58, 30, '#000000', '#80d010');
+            const paddedScore = String(Math.min(999999, game.score)).padStart(6, '0');
+            drawPixelText(paddedScore, 213, 201, '#fcfcfc', 7, 'center');
+            drawPixelText('SCORE', 213, 214, '#fcfcfc', 7, 'center');
+        }
+
+        function drawCrosshair() {
+            if (!game.pointer.inside) return;
+            const x = Math.round(game.pointer.x);
+            const y = Math.round(game.pointer.y);
+
+            // Distinct Finger-Gun Outer Reticle Ring (Emerald when COCKED, Gold/White burst when FIRED!)
+            if (game.pointer.bangFlash > 0) {
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x - 10, y - 10, 21, 21);
+            } else if (game.pointer.source === 'hand') {
+                const ringColor = game.pointer.cocked ? '#00e868' : '#3cbcfc';
+                // Crisp 8-bit corner brackets around reticle
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x - 10, y - 10, 5, 3);
+                ctx.fillRect(x - 10, y - 10, 3, 5);
+                ctx.fillRect(x + 6, y - 10, 5, 3);
+                ctx.fillRect(x + 8, y - 10, 3, 5);
+                ctx.fillRect(x - 10, y + 8, 5, 3);
+                ctx.fillRect(x - 10, y + 6, 3, 5);
+                ctx.fillRect(x + 6, y + 8, 5, 3);
+                ctx.fillRect(x + 8, y + 6, 3, 5);
+
+                ctx.fillStyle = ringColor;
+                ctx.fillRect(x - 9, y - 9, 4, 1);
+                ctx.fillRect(x - 9, y - 9, 1, 4);
+                ctx.fillRect(x + 6, y - 9, 4, 1);
+                ctx.fillRect(x + 9, y - 9, 1, 4);
+                ctx.fillRect(x - 9, y + 9, 4, 1);
+                ctx.fillRect(x - 9, y + 6, 1, 4);
+                ctx.fillRect(x + 6, y + 9, 4, 1);
+                ctx.fillRect(x + 9, y + 6, 1, 4);
+            }
+
+            // High-contrast 8-bit Zapper center reticle
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - 7, y - 1, 5, 3);
+            ctx.fillRect(x + 3, y - 1, 5, 3);
+            ctx.fillRect(x - 1, y - 7, 3, 5);
+            ctx.fillRect(x - 1, y + 3, 3, 5);
+
+            ctx.fillStyle = game.pointer.cocked ? '#00ff66' : '#ff2a2a';
+            ctx.fillRect(x - 6, y, 4, 1);
+            ctx.fillRect(x + 3, y, 4, 1);
+            ctx.fillRect(x, y - 6, 1, 4);
+            ctx.fillRect(x, y + 3, 1, 4);
+
+            ctx.fillStyle = '#fcfcfc';
+            ctx.fillRect(x, y, 1, 1);
+        }
+
+        function drawTitleScreen() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, W, H);
+
+            drawPixelText('WILD', 42, 24, '#3cbcfc', 22, 'left');
+            drawPixelText('HUNT', 74, 52, '#fca044', 22, 'left');
+
+            ctx.fillStyle = '#d86018';
+            ctx.fillRect(20, 80, 216, 3);
+            ctx.fillRect(20, 174, 216, 3);
+
+            const db = game.demoBird;
+            const demoSpr = (db.vx >= 0 ? BIRD_SPRITES[0].right : BIRD_SPRITES[0].left).horiz[db.frameIdx];
+            ctx.drawImage(demoSpr, Math.round(db.x - 11), Math.round(db.y - 8));
+
+            ctx.drawImage(HOUND_SPRITES.alert, 14, 106);
+
+            const sel = game.titleSelection;
+            const blinkArrow = Math.floor(game.globalTick * 6) % 2 === 0;
+
+            if (sel === 1 && blinkArrow) {
+                drawPixelText('>', 64, 118, '#fcfcfc', 8, 'left');
+            }
+            drawPixelText('GAME A   1 DUCK', 78, 118, sel === 1 ? '#fca044' : '#80d010', 8, 'left');
+
+            if (sel === 2 && blinkArrow) {
+                drawPixelText('>', 64, 144, '#fcfcfc', 8, 'left');
+            }
+            drawPixelText('GAME B   2 DUCKS', 78, 144, sel === 2 ? '#fca044' : '#80d010', 8, 'left');
+
+            const topStr = String(highScore).padStart(6, '0');
+            drawPixelText(`TOP SCORE = ${topStr}`, W / 2, 190, '#80d010', 8, 'center');
+
+            if (Math.floor(game.globalTick * 3) % 2 === 0) {
+                const startPrompt = camZapper.enabled ? 'SHOOT MENU TO START!' : 'CLICK OR SHOOT TO START!';
+                drawPixelText(startPrompt, W / 2, 214, '#fcfcfc', 7, 'center');
+            }
+
+            drawCrosshair();
+        }
+
+        function render() {
+            if (game.zapperFlashFrame > 0) {
+                const frameStep = game.zapperFlashFrame;
+                game.zapperFlashFrame--;
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, W, H);
+
+                if (frameStep <= 2) {
+                    ctx.fillStyle = '#ffffff';
+                    for (const b of game.birds) {
+                        if (b.state === 'FLYING' || b.state === 'SHOT_STUN') {
+                            ctx.fillRect(Math.round(b.x - 14), Math.round(b.y - 13), 28, 26);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (game.state === STATES.TITLE) {
+                drawTitleScreen();
+                return;
+            }
+
+            // 1. Sky Background
+            ctx.fillStyle = game.flyAwayTriggered ? '#fcbcb0' : '#64b0ff';
+            ctx.fillRect(0, 0, W, 192);
+
+            // 2. Retro Pixel Clouds
+            drawCloud(78, 28, 42);
+            drawCloud(176, 44, 48);
+            drawCloud(124, 72, 34);
+
+            // 3. Flying / Falling Birds
+            for (const b of game.birds) {
+                if (b.state !== 'LANDED' && b.state !== 'ESCAPED') {
+                    drawBirdEntity(b);
+                }
+            }
+
+            // 4. Hound when Behind Tall Grass
+            if (game.hound.layer === 'behind') {
+                drawHoundEntity();
+            }
+
+            // 5. Foreground Scenery
+            ctx.drawImage(SCENERY_LAYER, 0, 0);
+
+            // 6. Hound when in Front of Scenery
+            if (game.hound.layer === 'front') {
+                drawHoundEntity();
+            }
+
+            // 7. Floating Pixel Score Popups
+            for (const p of game.popups) {
+                drawPixelText(p.text, p.x, p.y, '#fcfcfc', 7, 'center');
+            }
+
+            // 8. Center Retro Status Banners
+            if (game.state === STATES.ROUND_INTRO) {
+                drawPixelBox(88, 52, 80, 28, '#000000', '#fcfcfc');
+                drawPixelText('ROUND', W / 2, 57, '#fcfcfc', 8, 'center');
+                drawPixelText(String(game.round), W / 2, 69, '#80d010', 8, 'center');
+
+                if (game.stateTimer > 0.4) {
+                    drawPixelBox(188, 8, 60, 14, '#000000', '#3cbcfc');
+                    drawPixelText('SKIP >>', 218, 12, '#3cbcfc', 6, 'center');
+                }
+            }
+
+            if (game.flyAwayTriggered && game.state === STATES.WAVE_ACTIVE) {
+                drawPixelBox(82, 58, 92, 18, '#000000', '#fcfcfc');
+                drawPixelText('FLY AWAY', W / 2, 64, '#fcfcfc', 8, 'center');
+            }
+
+            if (game.state === STATES.ROUND_EVAL && game.perfectBonusAwarded) {
+                drawPixelBox(62, 50, 132, 30, '#000000', '#f8b800');
+                drawPixelText('PERFECT!!', W / 2, 55, '#fcfcfc', 8, 'center');
+                drawPixelText('10000', W / 2, 68, '#f8b800', 8, 'center');
+            }
+
+            if (game.state === STATES.GAME_OVER) {
+                drawPixelBox(74, 52, 108, 28, '#000000', '#fcfcfc');
+                drawPixelText('GAME OVER', W / 2, 58, '#fcfcfc', 8, 'center');
+                if (game.stateTimer > 1.2 && Math.floor(game.globalTick * 4) % 2 === 0) {
+                    const overPrompt = camZapper.enabled ? 'SHOOT FOR TITLE' : 'TAP FOR TITLE';
+                    drawPixelText(overPrompt, W / 2, 70, '#fca044', 6, 'center');
+                }
+            }
+
+            if (game.softFlashAlpha > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${game.softFlashAlpha.toFixed(3)})`;
+                ctx.fillRect(0, 0, W, 192);
+            }
+
+            // 9. Arcade Bottom HUD
+            drawHud();
+
+            // 10. Custom Retro Zapper Crosshair
+            drawCrosshair();
+        }
+
+        // ------------------------------------------------------------------------
+        // 9. MAIN ANIMATION LOOP
+        // ------------------------------------------------------------------------
+        // 6. WEBCAM PINCH-TO-SHOOT & FINGER-GUN ENGINE (@mediapipe/tasks-vision)
+        // ------------------------------------------------------------------------
+        const btnCamZapper = document.getElementById('btnCamZapper');
+        const btnHowToGuide = document.getElementById('btnHowToGuide');
+        const camBtnLabel = document.getElementById('camBtnLabel');
+        const camDot = document.getElementById('camDot');
+        const camHudPanel = document.getElementById('camHudPanel');
+        const camStageWrap = document.getElementById('camStageWrap');
+        const btnToggleCoach = document.getElementById('btnToggleCoach');
+        const visualCoachPanel = document.getElementById('visualCoachPanel');
+        const coachHeaderTitle = document.getElementById('coachHeaderTitle');
+        const coachCardsPinch = document.getElementById('coachCardsPinch');
+        const coachCardsGun = document.getElementById('coachCardsGun');
+        const btnModePinch = document.getElementById('btnModePinch');
+        const btnModeGun = document.getElementById('btnModeGun');
+        const btnCollapsePreview = document.getElementById('btnCollapsePreview');
+        const webcamVideo = document.getElementById('webcamVideo');
+        const handOverlayCanvas = document.getElementById('handOverlayCanvas');
+        const hctx = handOverlayCanvas.getContext('2d');
+
+        const camStandbyOverlay = document.getElementById('camStandbyOverlay');
+        const btnStartCamInline = document.getElementById('btnStartCamInline');
+        const camLoadingOverlay = document.getElementById('camLoadingOverlay');
+        const camLoadingText = document.getElementById('camLoadingText');
+        const camErrorOverlay = document.getElementById('camErrorOverlay');
+        const camErrorMsg = document.getElementById('camErrorMsg');
+        const btnRetryCam = document.getElementById('btnRetryCam');
+
+        const poseStatusBadge = document.getElementById('poseStatusBadge');
+        const meterTitleLabel = document.getElementById('meterTitleLabel');
+        const meterLegendRow = document.getElementById('meterLegendRow');
+        const hammerStateLabel = document.getElementById('hammerStateLabel');
+        const hammerFillBar = document.getElementById('hammerFillBar');
+        const fireThresholdLine = document.getElementById('fireThresholdLine');
+        const cockThresholdLine = document.getElementById('cockThresholdLine');
+
+        const lblTriggerSens = document.getElementById('lblTriggerSens');
+        const sliderTriggerSens = document.getElementById('sliderTriggerSens');
+        const valTriggerSens = document.getElementById('valTriggerSens');
+        const sliderAimSmooth = document.getElementById('sliderAimSmooth');
+        const valAimSmooth = document.getElementById('valAimSmooth');
+        const sliderActiveZone = document.getElementById('sliderActiveZone');
+        const valActiveZone = document.getElementById('valActiveZone');
+
+        const camZapper = {
+            enabled: false,
+            loading: false,
+            triggerMode: 'PINCH', // 'PINCH' (Default: Thumb + Index pinch) | 'GUN' (Classic Finger-Gun)
+            coachVisible: true,
+            previewCollapsed: false,
+            handLandmarker: null,
+            stream: null,
+            lastVideoTime: -1,
+
+            // User-tunable calibration parameters
+            triggerSens: 0.55,    // Sensitivity for pinch or thumb-hammer trigger
+            aimSmoothing: 0.60,   // Higher = steadier crosshair filtering
+            activeMargin: 0.20,   // Inner 20% comfort padding box so corners are easy to reach
+
+            // Smoothed aiming coordinates & pinch-recoil lock buffer
+            smoothX: 128,
+            smoothY: 96,
+            hasAimLock: false,
+            aimHistory: [],       // Recent { t, x, y } pre-pinch samples
+            recoilFreezeUntil: 0, // Locks crosshair for ~105ms during rapid pinch closing!
+            frozenX: 128,
+            frozenY: 96,
+
+            // Trigger State Machine with Hysteresis
+            armed: false,         // Ready to fire (Pinch open > 0.52, or Hammer cocked)
+            smoothedMetric: 0.65, // Normalized 0..1 meter value
+            prevMetric: 0.65,
+            lastMetricTime: 0,
+            lastShotTimestamp: 0,
+            bangBannerUntil: 0
+        };
+
+        // Compute dynamic hysteresis thresholds for active trigger mode
+        function getTriggerThresholds() {
+            const s = camZapper.triggerSens; // 0.20 .. 0.85
+            if (camZapper.triggerMode === 'PINCH') {
+                // Default at s=0.55 -> fireRatio = 0.33, armRatio = 0.52 (exact clean hysteresis!)
+                const fireNorm = 0.24 + (s - 0.20) * 0.26; // ~0.24 .. 0.41 (default 0.33)
+                const cockNorm = Math.min(0.78, fireNorm + 0.19); // default 0.52
+                return { fireNorm, cockNorm };
+            } else {
+                // Finger-Gun thumb hammer thresholds
+                const fireNorm = 0.26 + s * 0.24;
+                const cockNorm = fireNorm + (0.22 - s * 0.08);
+                return { fireNorm, cockNorm };
+            }
+        }
+
+        function syncModeAndThresholdsUI() {
+            const isPinch = camZapper.triggerMode === 'PINCH';
+            const { fireNorm, cockNorm } = getTriggerThresholds();
+
+            // In Pinch mode, pinchRatio 0..1.0 maps directly to 0..100% bar width
+            fireThresholdLine.style.left = `${Math.round(fireNorm * 100)}%`;
+            cockThresholdLine.style.left = `${Math.round(cockNorm * 100)}%`;
+
+            // Segmented button active state
+            btnModePinch.className = isPinch
+                ? 'px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all bg-emerald-600 text-white shadow'
+                : 'px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all text-slate-400 hover:text-slate-200';
+            btnModeGun.className = !isPinch
+                ? 'px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all bg-sky-600 text-white shadow'
+                : 'px-2 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all text-slate-400 hover:text-slate-200';
+
+            meterTitleLabel.textContent = isPinch ? 'PINCH GAP (THUMB + INDEX)' : 'THUMB HAMMER HEIGHT';
+            lblTriggerSens.textContent = isPinch ? 'Pinch Trigger Sens' : 'Thumb Hammer Sens';
+            coachHeaderTitle.textContent = isPinch ? 'PINCH-TO-SHOOT GUIDE' : 'FINGER-GUN GUIDE';
+
+            meterLegendRow.innerHTML = isPinch
+                ? '<span class="text-red-400 font-semibold">&#9664; PINCH = BANG!</span><span class="text-emerald-300 font-semibold">OPEN = READY &#9654;</span>'
+                : '<span class="text-red-400 font-semibold">&#9660; DROP = BANG!</span><span class="text-emerald-300 font-semibold">RAISE = COCK &#9650;</span>';
+
+            coachCardsPinch.classList.toggle('hidden', !isPinch);
+            coachCardsGun.classList.toggle('hidden', isPinch);
+        }
+        syncModeAndThresholdsUI();
+
+        btnModePinch.addEventListener('click', () => {
+            if (camZapper.triggerMode !== 'PINCH') {
+                camZapper.triggerMode = 'PINCH';
+                camZapper.armed = false;
+                camZapper.hasAimLock = false;
+                sfx.playBlip();
+                syncModeAndThresholdsUI();
+            }
+        });
+
+        btnModeGun.addEventListener('click', () => {
+            if (camZapper.triggerMode !== 'GUN') {
+                camZapper.triggerMode = 'GUN';
+                camZapper.armed = false;
+                camZapper.hasAimLock = false;
+                sfx.playBlip();
+                syncModeAndThresholdsUI();
+            }
+        });
+
+        btnToggleCoach.addEventListener('click', () => {
+            camZapper.coachVisible = !camZapper.coachVisible;
+            visualCoachPanel.classList.toggle('hidden', !camZapper.coachVisible);
+            btnToggleCoach.textContent = camZapper.coachVisible ? 'HIDE TIP' : 'HOW TO';
+            sfx.playBlip();
+        });
+
+        // External "? HOW TO AIM" button opens HUD & highlights interactive coach even before camera starts
+        btnHowToGuide.addEventListener('click', () => {
+            sfx.playBlip();
+            const isHidden = camHudPanel.classList.contains('hidden');
+            if (isHidden) {
+                camHudPanel.classList.remove('hidden');
+                camZapper.coachVisible = true;
+                visualCoachPanel.classList.remove('hidden');
+                btnToggleCoach.textContent = 'HIDE TIP';
+                if (!camZapper.enabled && !camZapper.loading) {
+                    camStandbyOverlay.classList.remove('hidden');
+                }
+            } else if (!camZapper.enabled) {
+                camHudPanel.classList.add('hidden');
+            } else {
+                camZapper.coachVisible = !camZapper.coachVisible;
+                visualCoachPanel.classList.toggle('hidden', !camZapper.coachVisible);
+                btnToggleCoach.textContent = camZapper.coachVisible ? 'HIDE TIP' : 'HOW TO';
+            }
+        });
+
+        btnStartCamInline.addEventListener('click', () => {
+            startCamZapper();
+        });
+
+        sliderTriggerSens.addEventListener('input', () => {
+            camZapper.triggerSens = parseInt(sliderTriggerSens.value, 10) / 100;
+            valTriggerSens.textContent = `${sliderTriggerSens.value}%`;
+            syncModeAndThresholdsUI();
+        });
+
+        sliderAimSmooth.addEventListener('input', () => {
+            camZapper.aimSmoothing = parseInt(sliderAimSmooth.value, 10) / 100;
+            valAimSmooth.textContent = `${sliderAimSmooth.value}%`;
+        });
+
+        sliderActiveZone.addEventListener('input', () => {
+            camZapper.activeMargin = parseInt(sliderActiveZone.value, 10) / 100;
+            valActiveZone.textContent = `${sliderActiveZone.value}%`;
+        });
+
+        btnCollapsePreview.addEventListener('click', () => {
+            camZapper.previewCollapsed = !camZapper.previewCollapsed;
+            camStageWrap.classList.toggle('hidden', camZapper.previewCollapsed);
+            btnCollapsePreview.textContent = camZapper.previewCollapsed ? 'SHOW FEED' : 'HIDE FEED';
+        });
+
+        async function ensureHandLandmarkerLoaded() {
+            if (camZapper.handLandmarker) return camZapper.handLandmarker;
+
+            camStandbyOverlay.classList.add('hidden');
+            camLoadingOverlay.classList.remove('hidden');
+            camErrorOverlay.classList.add('hidden');
+            camLoadingText.textContent = 'LOADING MEDIAPIPE HAND MODEL...';
+
+            const visionModule = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+            const { FilesetResolver, HandLandmarker } = visionModule;
+
+            const vision = await FilesetResolver.forVisionTasks(
+                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+            );
+
+            try {
+                camZapper.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+                        delegate: 'GPU'
+                    },
+                    runningMode: 'VIDEO',
+                    numHands: 1,
+                    minHandDetectionConfidence: 0.55,
+                    minHandPresenceConfidence: 0.55,
+                    minTrackingConfidence: 0.55
+                });
+            } catch (gpuErr) {
+                camZapper.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+                        delegate: 'CPU'
+                    },
+                    runningMode: 'VIDEO',
+                    numHands: 1,
+                    minHandDetectionConfidence: 0.55,
+                    minHandPresenceConfidence: 0.55,
+                    minTrackingConfidence: 0.55
+                });
+            }
+
+            return camZapper.handLandmarker;
+        }
+
+        async function startCamZapper() {
+            if (camZapper.loading) return;
+            sfx.init();
+            camZapper.loading = true;
+            btnCamZapper.disabled = true;
+            camHudPanel.classList.remove('hidden');
+            camStandbyOverlay.classList.add('hidden');
+            camErrorOverlay.classList.add('hidden');
+            camLoadingOverlay.classList.remove('hidden');
+            poseStatusBadge.textContent = 'LOADING...';
+            poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-amber-300";
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Browser webcam API (getUserMedia) is unavailable in this context.');
+                }
+
+                camLoadingText.textContent = 'REQUESTING WEBCAM ACCESS...';
+                const streamPromise = navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: false
+                });
+
+                const [stream] = await Promise.all([
+                    streamPromise,
+                    ensureHandLandmarkerLoaded()
+                ]);
+
+                camZapper.stream = stream;
+                webcamVideo.srcObject = stream;
+                await webcamVideo.play();
+
+                handOverlayCanvas.width = webcamVideo.videoWidth || 320;
+                handOverlayCanvas.height = webcamVideo.videoHeight || 240;
+
+                camZapper.enabled = true;
+                camZapper.lastVideoTime = -1;
+                camZapper.hasAimLock = false;
+                camZapper.armed = false;
+
+                camLoadingOverlay.classList.add('hidden');
+                btnCamZapper.classList.add('cam-live');
+                camBtnLabel.textContent = 'CAM ZAPPER: ON';
+                camDot.className = 'inline-block w-2 h-2 rounded-full bg-white animate-ping';
+                poseStatusBadge.textContent = 'SHOW HAND';
+                sfx.playBlip();
+            } catch (err) {
+                console.warn('Webcam Zapper error:', err);
+                stopCamZapper(true);
+                camHudPanel.classList.remove('hidden');
+                camStandbyOverlay.classList.add('hidden');
+                camLoadingOverlay.classList.add('hidden');
+                camErrorOverlay.classList.remove('hidden');
+                camErrorMsg.textContent = (err && err.name === 'NotAllowedError')
+                    ? 'Webcam permission was denied. Please allow camera access in your browser address bar and click Retry.'
+                    : (err && err.message ? err.message : 'Unable to access webcam or load hand model.');
+                poseStatusBadge.textContent = 'CAM ERROR';
+                poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-red-400";
+            } finally {
+                camZapper.loading = false;
+                btnCamZapper.disabled = false;
+            }
+        }
+
+        function stopCamZapper(keepPanelOpen = false) {
+            camZapper.enabled = false;
+            camZapper.armed = false;
+            game.pointer.cocked = false;
+            if (game.pointer.source === 'hand') {
+                game.pointer.inside = false;
+            }
+
+            if (camZapper.stream) {
+                camZapper.stream.getTracks().forEach(t => t.stop());
+                camZapper.stream = null;
+            }
+            webcamVideo.srcObject = null;
+            btnCamZapper.classList.remove('cam-live');
+            camBtnLabel.textContent = 'CAM ZAPPER: OFF';
+            camDot.className = 'inline-block w-2 h-2 rounded-full bg-cyan-200';
+            poseStatusBadge.textContent = 'CAMERA OFF';
+            poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-slate-400";
+
+            if (!keepPanelOpen) {
+                camHudPanel.classList.add('hidden');
+            } else {
+                camStandbyOverlay.classList.remove('hidden');
+            }
+        }
+
+        btnCamZapper.addEventListener('click', () => {
+            if (camZapper.enabled) {
+                sfx.playBlip();
+                stopCamZapper(false);
+            } else {
+                startCamZapper();
+            }
+        });
+
+        btnRetryCam.addEventListener('click', () => {
+            startCamZapper();
+        });
+
+        function dist2D(a, b) {
+            return Math.hypot(a.x - b.x, a.y - b.y);
+        }
+
+        function dist3DWeighted(a, b) {
+            // Light Z weighting helps detect pinch even when hand is slightly angled
+            const dz = (a.z - b.z) * 0.35;
+            return Math.hypot(a.x - b.x, a.y - b.y, dz);
+        }
+
+        function pointToSegmentDist(px, py, ax, ay, bx, by) {
+            const vx = bx - ax;
+            const vy = by - ay;
+            const len2 = vx * vx + vy * vy;
+            if (len2 < 1e-6) return Math.hypot(px - ax, py - ay);
+            const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+            const projX = ax + t * vx;
+            const projY = ay + t * vy;
+            return Math.hypot(px - projX, py - projY);
+        }
+
+        // Process live webcam frame for PINCH-TO-SHOOT (Zero-Jerk Knuckle Aim) or FINGER-GUN
+        function processWebcamHandFrame(nowMs) {
+            if (!camZapper.enabled || !camZapper.handLandmarker || webcamVideo.readyState < 2) return;
+
+            if (webcamVideo.currentTime === camZapper.lastVideoTime) return;
+            camZapper.lastVideoTime = webcamVideo.currentTime;
+
+            let results = null;
+            try {
+                results = camZapper.handLandmarker.detectForVideo(webcamVideo, nowMs);
+            } catch (e) {
+                return;
+            }
+
+            const cw = handOverlayCanvas.width;
+            const ch = handOverlayCanvas.height;
+            hctx.clearRect(0, 0, cw, ch);
+
+            // Draw inner green "ACTIVE AIM ZONE" comfort box (~20% default padding)
+            const m = camZapper.activeMargin;
+            hctx.save();
+            hctx.strokeStyle = 'rgba(52, 211, 153, 0.50)';
+            hctx.lineWidth = 1.5;
+            hctx.setLineDash([5, 4]);
+            hctx.strokeRect(cw * m, ch * m, cw * (1 - 2 * m), ch * (1 - 2 * m));
+            hctx.fillStyle = 'rgba(52, 211, 153, 0.78)';
+            hctx.font = 'bold 9px Inter, sans-serif';
+            hctx.fillText('ACTIVE AIM ZONE', cw * m + 5, ch * m + 11);
+            hctx.restore();
+
+            if (!results || !results.landmarks || results.landmarks.length === 0) {
+                poseStatusBadge.textContent = 'SHOW HAND';
+                poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-slate-400";
+                hammerStateLabel.textContent = 'SHOW HAND';
+                hammerStateLabel.className = "text-slate-500 font-['Press_Start_2P'] text-[8px]";
+                hammerFillBar.style.width = '0%';
+                camZapper.armed = false;
+                game.pointer.cocked = false;
+                return;
+            }
+
+            // Mirror X coordinate immediately (`1 - p.x`) to match mirrored webcam preview
+            const rawLm = results.landmarks[0];
+            const lm = rawLm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
+
+            // Scale-Invariant Palm Reference: average of Wrist(0)->IndexMCP(5) and Wrist(0)->MiddleMCP(9)
+            const handScale = Math.max(0.03, (dist2D(lm[5], lm[0]) + dist2D(lm[9], lm[0])) * 0.5);
+
+            const dtSec = Math.max(0.008, Math.min(0.1, (nowMs - (camZapper.lastMetricTime || (nowMs - 16))) / 1000));
+            camZapper.lastMetricTime = nowMs;
+
+            const { fireNorm, cockNorm } = getTriggerThresholds();
+            const isPinchMode = camZapper.triggerMode === 'PINCH';
+
+            let rawAimNormX = lm[5].x;
+            let rawAimNormY = lm[5].y;
+            let poseValid = true;
+            let metricRatePerSec = 0;
+
+            if (isPinchMode) {
+                // ====================================================================
+                // MODE A: PINCH-TO-SHOOT (Default — Ultra-Reliable Zero-Jerk Knuckle Aim!)
+                // ====================================================================
+                // Anchor crosshair directly to stable Index Base Knuckle (Landmark 5)!
+                // Moving Thumb Tip (4) + Index Tip (8) together NEVER pulls Landmark 5!
+                rawAimNormX = lm[5].x;
+                rawAimNormY = lm[5].y;
+
+                // Scale-invariant pinch ratio: distance between Thumb Tip (4) and Index Tip (8) / handScale
+                const pinchRatio = dist3DWeighted(lm[4], lm[8]) / handScale;
+                const clampedRatio = Math.max(0, Math.min(1, pinchRatio));
+
+                const prev = camZapper.smoothedMetric;
+                camZapper.prevMetric = prev;
+                camZapper.smoothedMetric = prev * 0.30 + clampedRatio * 0.70;
+                metricRatePerSec = (camZapper.smoothedMetric - prev) / dtSec; // negative when pinching shut
+
+                hammerFillBar.style.width = `${Math.round(camZapper.smoothedMetric * 100)}%`;
+            } else {
+                // ====================================================================
+                // MODE B: CLASSIC FINGER-GUN (Optional Toggle)
+                // ====================================================================
+                const indexExtended = dist2D(lm[8], lm[0]) > dist2D(lm[6], lm[0]) * 1.12;
+                const ringCurled    = dist2D(lm[16], lm[0]) < dist2D(lm[14], lm[0]) * 1.16;
+                const pinkyCurled   = dist2D(lm[20], lm[0]) < dist2D(lm[18], lm[0]) * 1.17;
+                poseValid = indexExtended && ringCurled && pinkyCurled;
+
+                const barrelDirX = lm[8].x - lm[5].x;
+                const barrelDirY = lm[8].y - lm[5].y;
+                rawAimNormX = lm[8].x + barrelDirX * 0.20;
+                rawAimNormY = lm[8].y + barrelDirY * 0.20;
+
+                const perpBarrelDist = pointToSegmentDist(lm[4].x, lm[4].y, lm[5].x, lm[5].y, lm[8].x, lm[8].y) / handScale;
+                const tipToPipDist   = dist2D(lm[4], lm[6]) / handScale;
+                const verticalLift   = Math.max(-0.2, (lm[5].y - lm[4].y) / handScale);
+                const rawThumbMetric = (perpBarrelDist * 0.50) + (tipToPipDist * 0.35) + (verticalLift * 0.25);
+                const normalizedMeter = Math.max(0, Math.min(1, (rawThumbMetric - 0.20) / 0.62));
+
+                const prev = camZapper.smoothedMetric;
+                camZapper.prevMetric = prev;
+                camZapper.smoothedMetric = prev * 0.35 + normalizedMeter * 0.65;
+                metricRatePerSec = (camZapper.smoothedMetric - prev) / dtSec;
+
+                hammerFillBar.style.width = `${Math.round(camZapper.smoothedMetric * 100)}%`;
+            }
+
+            // Map from comfortable inner ACTIVE AIM ZONE [m .. 1-m] -> [0 .. 256 x 240]
+            const mappedU = Math.max(0, Math.min(1, (rawAimNormX - m) / Math.max(0.2, 1 - 2 * m)));
+            const mappedV = Math.max(0, Math.min(1, (rawAimNormY - m) / Math.max(0.2, 1 - 2 * m)));
+            const targetCanvasX = mappedU * W;
+            const targetCanvasY = mappedV * H;
+
+            if (!camZapper.hasAimLock) {
+                camZapper.smoothX = targetCanvasX;
+                camZapper.smoothY = targetCanvasY;
+                camZapper.hasAimLock = true;
+            } else {
+                // One-Euro-style velocity-adaptive EMA smoothing: ultra-steady when holding aim, snappy on sweeps
+                const deltaDist = Math.hypot(targetCanvasX - camZapper.smoothX, targetCanvasY - camZapper.smoothY);
+                const baseAlpha = 1 - camZapper.aimSmoothing * 0.84;
+                const speedBoost = Math.min(0.68, (deltaDist / 44) * 0.58);
+                let alpha = Math.max(0.12, Math.min(0.92, baseAlpha + speedBoost));
+
+                // Extra micro-dampening when fingers are closing rapidly toward a pinch
+                if (camZapper.armed && metricRatePerSec < -0.9) {
+                    alpha *= 0.22;
+                }
+
+                camZapper.smoothX += (targetCanvasX - camZapper.smoothX) * alpha;
+                camZapper.smoothY += (targetCanvasY - camZapper.smoothY) * alpha;
+            }
+
+            // Store rolling 110ms pre-pinch aim history so rapid pinch recoil NEVER shifts shot target
+            camZapper.aimHistory.push({ t: nowMs, x: camZapper.smoothX, y: camZapper.smoothY });
+            while (camZapper.aimHistory.length > 0 && nowMs - camZapper.aimHistory[0].t > 115) {
+                camZapper.aimHistory.shift();
+            }
+
+            // Pinch Recoil Lock: when closing velocity is fast (`d(ratio)/dt < -1.35/s`), freeze crosshair for 105ms!
+            if (poseValid && camZapper.armed && metricRatePerSec < -1.35 && nowMs > camZapper.recoilFreezeUntil) {
+                const steadySample = camZapper.aimHistory[0] || { x: camZapper.smoothX, y: camZapper.smoothY };
+                camZapper.frozenX = steadySample.x;
+                camZapper.frozenY = steadySample.y;
+                camZapper.recoilFreezeUntil = nowMs + 105;
+            }
+
+            const activeAimX = nowMs < camZapper.recoilFreezeUntil ? camZapper.frozenX : camZapper.smoothX;
+            const activeAimY = nowMs < camZapper.recoilFreezeUntil ? camZapper.frozenY : camZapper.smoothY;
+
+            if (poseValid) {
+                updateAimPosition(activeAimX, activeAimY, 'hand');
+
+                // Hysteresis State Machine: Re-Arm (`> cockNorm`) -> Fire (`< fireNorm`)
+                if (!camZapper.armed) {
+                    if (camZapper.smoothedMetric >= cockNorm) {
+                        camZapper.armed = true;
+                        sfx.playHammerCock();
+                    }
+                } else {
+                    const cooldownReady = (nowMs - camZapper.lastShotTimestamp) >= 210;
+                    const crossedFireLine = camZapper.smoothedMetric <= fireNorm;
+                    const fastPinchSnap = (camZapper.smoothedMetric <= fireNorm + 0.05) && (metricRatePerSec < -2.1);
+
+                    if (cooldownReady && (crossedFireLine || fastPinchSnap)) {
+                        camZapper.armed = false;
+                        camZapper.lastShotTimestamp = nowMs;
+                        camZapper.bangBannerUntil = nowMs + 260;
+
+                        const firePos = camZapper.aimHistory[0] || { x: activeAimX, y: activeAimY };
+                        handleFireAt(firePos.x, firePos.y, true);
+                    }
+                }
+
+                game.pointer.cocked = camZapper.armed;
+
+                // Update Status Badges
+                if (nowMs < camZapper.bangBannerUntil) {
+                    poseStatusBadge.textContent = 'BANG!';
+                    poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-red-400 animate-pulse";
+                    hammerStateLabel.textContent = 'BANG!';
+                    hammerStateLabel.className = "text-red-400 font-['Press_Start_2P'] text-[8px]";
+                } else if (camZapper.armed) {
+                    poseStatusBadge.textContent = isPinchMode ? 'READY - PINCH!' : 'COCKED - AIMING';
+                    poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-emerald-400";
+                    hammerStateLabel.textContent = 'READY';
+                    hammerStateLabel.className = "text-emerald-400 font-['Press_Start_2P'] text-[8px]";
+                } else {
+                    poseStatusBadge.textContent = isPinchMode ? 'OPEN TO ARM' : 'RAISE THUMB';
+                    poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-sky-300";
+                    hammerStateLabel.textContent = isPinchMode ? 'OPEN TIPS' : 'UNCOCKED';
+                    hammerStateLabel.className = "text-amber-300 font-['Press_Start_2P'] text-[8px]";
+                }
+            } else {
+                game.pointer.cocked = false;
+                poseStatusBadge.textContent = 'ANGLE FINGER GUN';
+                poseStatusBadge.className = "font-['Press_Start_2P'] text-[8px] text-amber-300";
+                hammerStateLabel.textContent = 'POSE HAND';
+                hammerStateLabel.className = "text-slate-400 font-['Press_Start_2P'] text-[8px]";
+            }
+
+            drawHandSkeletonOverlay(
+                lm,
+                cw,
+                ch,
+                isPinchMode,
+                poseValid,
+                camZapper.armed,
+                nowMs < camZapper.bangBannerUntil
+            );
+        }
+
+        function drawHandSkeletonOverlay(lm, cw, ch, isPinchMode, poseValid, isArmed, isBang) {
+            const bones = [
+                [0, 1], [1, 2], [2, 3], [3, 4],                   // Thumb
+                [0, 5], [5, 6], [6, 7], [7, 8],                   // Index
+                [5, 9], [9, 10], [10, 11], [11, 12],              // Middle
+                [9, 13], [13, 14], [14, 15], [15, 16],            // Ring
+                [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]   // Pinky & palm
+            ];
+
+            bones.forEach(([i, j]) => {
+                const isThumb = j <= 4;
+                const isIndex = (i === 5 && j === 6) || (i === 6 && j === 7) || (i === 7 && j === 8);
+                if (isThumb || isIndex) {
+                    hctx.strokeStyle = isBang ? '#f87171' : (isArmed ? '#34d399' : '#38bdf8');
+                    hctx.lineWidth = 3;
+                } else {
+                    hctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+                    hctx.lineWidth = 1.6;
+                }
+                hctx.beginPath();
+                hctx.moveTo(lm[i].x * cw, lm[i].y * ch);
+                hctx.lineTo(lm[j].x * cw, lm[j].y * ch);
+                hctx.stroke();
+            });
+
+            if (isPinchMode) {
+                // Visual Pinch Line between Thumb Tip (4) and Index Tip (8)
+                const tx = lm[4].x * cw;
+                const ty = lm[4].y * ch;
+                const ix = lm[8].x * cw;
+                const iy = lm[8].y * ch;
+
+                hctx.save();
+                hctx.strokeStyle = isBang ? '#fde047' : (isArmed ? '#4ade80' : '#fbbf24');
+                hctx.lineWidth = isBang ? 3.5 : 2.2;
+                if (!isBang) hctx.setLineDash([4, 3]);
+                hctx.beginPath();
+                hctx.moveTo(tx, ty);
+                hctx.lineTo(ix, iy);
+                hctx.stroke();
+                hctx.restore();
+
+                // Thumb & Index Pinch Tips
+                [ [tx, ty], [ix, iy] ].forEach(([px, py]) => {
+                    hctx.fillStyle = isBang ? '#ef4444' : (isArmed ? '#10b981' : '#f59e0b');
+                    hctx.beginPath();
+                    hctx.arc(px, py, isBang ? 6.5 : 4.8, 0, Math.PI * 2);
+                    hctx.fill();
+                    hctx.strokeStyle = '#ffffff';
+                    hctx.lineWidth = 1.4;
+                    hctx.stroke();
+                });
+
+                // Glowing Cyan Zero-Jerk Aim Anchor Ring on Index Base Knuckle (Landmark 5)
+                const kx = lm[5].x * cw;
+                const ky = lm[5].y * ch;
+                hctx.strokeStyle = '#22d3ee';
+                hctx.lineWidth = 2;
+                hctx.beginPath();
+                hctx.arc(kx, ky, 7.5, 0, Math.PI * 2);
+                hctx.stroke();
+                hctx.fillStyle = '#ffffff';
+                hctx.beginPath();
+                hctx.arc(kx, ky, 2.2, 0, Math.PI * 2);
+                hctx.fill();
+            } else {
+                // Classic Finger-Gun Projected Barrel Ray (lm[5] -> lm[8])
+                if (poseValid) {
+                    const dx = lm[8].x - lm[5].x;
+                    const dy = lm[8].y - lm[5].y;
+                    hctx.save();
+                    hctx.strokeStyle = isBang ? '#ef4444' : (isArmed ? '#4ade80' : '#38bdf8');
+                    hctx.lineWidth = 2;
+                    hctx.setLineDash([4, 3]);
+                    hctx.beginPath();
+                    hctx.moveTo(lm[8].x * cw, lm[8].y * ch);
+                    hctx.lineTo((lm[8].x + dx * 0.45) * cw, (lm[8].y + dy * 0.45) * ch);
+                    hctx.stroke();
+                    hctx.restore();
+                }
+
+                const thumbX = lm[4].x * cw;
+                const thumbY = lm[4].y * ch;
+                hctx.fillStyle = isBang ? '#ef4444' : (isArmed ? '#10b981' : '#f59e0b');
+                hctx.beginPath();
+                hctx.arc(thumbX, thumbY, 5.5, 0, Math.PI * 2);
+                hctx.fill();
+                hctx.strokeStyle = '#ffffff';
+                hctx.lineWidth = 1.5;
+                hctx.stroke();
+
+                const muzX = lm[8].x * cw;
+                const muzY = lm[8].y * ch;
+                hctx.fillStyle = isBang ? '#fde047' : '#38bdf8';
+                hctx.beginPath();
+                hctx.arc(muzX, muzY, isBang ? 7 : 5, 0, Math.PI * 2);
+                hctx.fill();
+                hctx.strokeStyle = '#ffffff';
+                hctx.lineWidth = 1.5;
+                hctx.stroke();
+            }
+        }
+
+        // ------------------------------------------------------------------------
+        // 9. MAIN ANIMATION LOOP (Webcam Zapper + 256x240 Pixel Simulation)
+        // ------------------------------------------------------------------------
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            processWebcamHandFrame(timestamp);
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        if (document.readyState === 'complete') {
+            requestAnimationFrame(gameLoop);
+        } else {
+            window.addEventListener('load', () => {
+                requestAnimationFrame(gameLoop);
+            });
+        }
+    </script>
+</body>
+</html>
